@@ -1,4 +1,5 @@
 #pragma once
+namespace micius::qk { struct Stats; }
 
 #include "AIPrimitives.h"
 #include "AIHetMemPool.h"
@@ -320,6 +321,7 @@ private:
 public:
 
     micius::i25::Stats I25Stats() const noexcept;
+    micius::qk::Stats QKStats() const noexcept;
     bool UsesFileWeights() const noexcept { return file_weights != nullptr; }
     std::span<const micius::i25::RetiredWeight> I25Retired() const noexcept;
     int recommended_shadow_core = -1; //暴露的影子线程绑核建议

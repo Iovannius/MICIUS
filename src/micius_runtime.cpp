@@ -964,3 +964,7 @@ bool micius::internal::BindFileWeights(MiciusContext* c,FileWeights&& w) noexcep
     try { return c->core_engine->BindFileModel(std::move(w)); }
     catch(...) { SetError(MICIUS_ERROR_INVALID_MODEL_DATA,"Compressed file binding failed");return false; }
 }
+
+micius::qk::Stats micius::qk::BindingStats(const MiciusContext* c) noexcept {
+    return c && c->core_engine ? c->core_engine->QKStats() : Stats{};
+}

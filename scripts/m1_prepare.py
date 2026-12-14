@@ -11,7 +11,7 @@ import sys
 from verify_release import MANIFEST, verify
 
 ROOT = Path(__file__).resolve().parents[1]
-PROFILES = {"INT8": ("int8-release-windows",33), "F64": ("f64-reference-windows",26)}
+PROFILES = {"INT8": ("int8-release-windows",34), "F64": ("f64-reference-windows",27)}
 
 def require(ok, message):
     if not ok:

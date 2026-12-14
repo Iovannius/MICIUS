@@ -1,11 +1,12 @@
 #include "BackendInfo.h"
+#include "AI/QKExecution.h"
 #include "AI/I25Binding.h"
 #include "AI/FileWeights.h"
 
 namespace micius::backend {
 const char* GEMVBackend(const MiciusContext* context) noexcept
 {
-    if (internal::UsesFileWeights(context)) return "gguf_block_dequant_ordered_f64";
+    if (internal::UsesFileWeights(context)) return qk::Path(context);
     if (i25::BindingStats(context).active) return "w8a8_avx2_panel4";
 #if defined(MICIUS_I13_GEMV4)
     return "w8a8_avx2_row4";
@@ -36,7 +37,7 @@ const char* ScaleValidation(const MiciusContext* context) noexcept
 
 const char* ScaleStorage(const MiciusContext* context) noexcept
 {
-    if (internal::UsesFileWeights(context)) return "gguf_native_blocks";
+    if (internal::UsesFileWeights(context)) return qk::Active(context) && qk::Mode()==2 ? "gguf_and_private_q8_panel_f32" : "gguf_native_blocks";
     if (i25::BindingStats(context).active) return "private_panel_f32_per_block";
 #if defined(MICIUS_REFERENCE_GEMV_COMPACT_SCALES)
     return "private_f32_per_block_experimental";
@@ -83,7 +84,7 @@ const char* ScoreTile() noexcept
 }
 
 const char* InputPreparation(const MiciusContext* context) noexcept {
-    if (internal::UsesFileWeights(context)) return "f32_activation_no_quantization";
+    if (internal::UsesFileWeights(context)) return qk::Active(context) ? "qk_dynamic_s8_block32_rne_f64_scale_other_f32" : "f32_activation_no_quantization";
 #if MICIUS_I1_MODE
     return "dynamic_s8_block32_rne_f64_scale";
 #elif defined(MICIUS_REFERENCE_GEMV_PREPARED_F64)
@@ -93,7 +94,7 @@ const char* InputPreparation(const MiciusContext* context) noexcept {
 #endif
 }
 const char* NumericalContract(const MiciusContext* context) noexcept {
-    if (internal::UsesFileWeights(context)) return "gguf_dequant_f32_ordered_f64_accumulation";
+    if (internal::UsesFileWeights(context)) return qk::Contract(context);
 #if MICIUS_I1_MODE
     return "approximate_w8a8_i1";
 #else

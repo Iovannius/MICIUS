@@ -1,6 +1,7 @@
 #pragma once
 #include "PreparedW8A8Input.h"
 #include <immintrin.h>
+#include "integer/ByteDot.h"
 
 namespace micius::internal::i13 {
 // Prepared activation codes are in [-127,127]. Weight bytes cover [-128,127].
@@ -9,8 +10,7 @@ namespace micius::internal::i13 {
 // at most 2*128*127=32512, strictly below the signed-16 saturation boundary.
 // Do not swap the operands/sign transformation: sign(w,a) can overflow at -128.
 inline __m256i DotPartials(__m256i a, __m256i w) noexcept {
-    const auto pair = _mm256_maddubs_epi16(_mm256_abs_epi8(w), _mm256_sign_epi8(a,w));
-    return _mm256_madd_epi16(pair,_mm256_set1_epi16(1));
+    return micius::integer::DotPartials(a,w);
 }
 inline __m128i Fold(__m256i x) noexcept {
     return _mm_add_epi32(_mm256_castsi256_si128(x),_mm256_extracti128_si256(x,1));

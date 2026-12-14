@@ -1,3 +1,9 @@
+# v0.7.4 checkpoint — 2026-12-14
+
+WP5 direct bounded acceptance and WP6 default integration acceptance have passed. Final source/CLI/SDK packaging retains the accepted arithmetic and public ABI. See [current release](RELEASE_0_7_4.md). Git publication is performed separately by the user. Joint calibration is deferred.
+
+---
+
 # MICIUS v0.6-rebuild 第一检查点变更清单
 
 日期：2026-08-24

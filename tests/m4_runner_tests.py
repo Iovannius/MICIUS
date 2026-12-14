@@ -26,7 +26,9 @@ def reject(fn):
 
 
 def main():
-    session, probe, token, prompt = map(lambda p: Path(p).resolve(), sys.argv[1:])
+    session, probe, token, prompt = map(lambda p: Path(p).resolve(), sys.argv[1:5])
+    mode=int(sys.argv[5]) if len(sys.argv)>5 else 0
+    expected_path={0:'gguf_block_dequant_ordered_f64',1:'gguf_q4_q6_a8_integer',2:'gguf_q4_q6_requant_q8_panel4'}[mode]
     if os.name == 'nt':
         assert selected.text_file_arg(SimpleNamespace(resolve=lambda:'C:/first/second')) == '\\\\?\\C:\\first\\second'
         assert selected.text_file_arg(SimpleNamespace(resolve=lambda:'//server/share/file')) == '\\\\?\\UNC\\server\\share\\file'
@@ -70,7 +72,7 @@ def main():
         with patch.multiple(run, ROOT=root, RESULTS=results, PROTOCOL=root/'protocol.json', MANIFEST=root/'manifest.json',verify=lambda:None):
             spec={'unit':'SYNTHETIC_SELECTED','version':1,'required_chat':True,'models':[{'filename':dense.name,
                 'bytes':dense.stat().st_size,'sha256':run.digest(dense),'architecture':'qwen3',
-                'weight_path':'gguf_block_dequant_ordered_f64','vocab':288}]}
+                'weight_path':expected_path,'vocab':288}]}
             assert selected.pinned_paths(models,spec)==[dense.resolve()]
             invalid=copy.deepcopy(spec);invalid['models'][0]['sha256']='0'*64
             reject(lambda:selected.pinned_paths(models,invalid))

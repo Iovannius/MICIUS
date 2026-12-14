@@ -37,6 +37,28 @@ PackStatus Matrix::Pack(std::span<const int8_t> w,std::span<const QuantDescripto
     } catch(const std::bad_alloc&) {return PackStatus::RESOURCE;}
       catch(const std::length_error&) {return PackStatus::RESOURCE;}
 }
+PackStatus Matrix::PackGenerated(uint32_t rows,uint32_t cols,void* ctx,BlockGenerator get,size_t budget) noexcept {
+    if(!rows || !cols || rows%4 || cols%32)return PackStatus::UNSUPPORTED;
+    if(!ctx || !get || size_t(rows)>SIZE_MAX/cols || (_mm_getcsr()&0xffc0U)!=0x1f80U)return PackStatus::INVALID;
+    const size_t count=size_t(rows)*cols,nb=count/32;
+    if(nb>(SIZE_MAX-count)/4 || count+nb*4>budget)return PackStatus::RESOURCE;
+    try {
+        Matrix next;next.rows_=rows;next.cols_=cols;
+        next.weights_.resize(count);next.scales_.resize(nb);const size_t blocks=cols/32;
+        for(size_t g=0;g<rows/4;++g)for(size_t b=0;b<blocks;++b) {
+            const size_t panel=g*blocks+b;
+            for(size_t r=0;r<4;++r) {
+                int8_t w[32];float scale;
+                if(!get(ctx,uint32_t(4*g+r),uint32_t(b),w,&scale) || !std::isfinite(scale))return PackStatus::INVALID;
+                next.scales_[4*panel+r]=scale;
+                for(size_t j=0;j<4;++j)for(size_t h=0;h<2;++h)
+                    std::memcpy(next.weights_.data()+128*panel+32*j+16*h+4*r,w+8*j+4*h,4);
+            }
+        }
+        Swap(next);return PackStatus::OK;
+    } catch(const std::bad_alloc&) {return PackStatus::RESOURCE;}
+      catch(const std::length_error&) {return PackStatus::RESOURCE;}
+}
 Status Expand(const Input& x,std::span<int8_t> scratch,Expanded& view) noexcept {
     view=Expanded{};
     if(!x.size()||x.size()%32||!x.values()||!x.scales()||size_t(x.size())>SIZE_MAX/4||

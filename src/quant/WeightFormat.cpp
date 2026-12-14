@@ -1,3 +1,6 @@
+#if defined(MICIUS_ENABLE_Q4_ROWS4)
+#include "Q4Consumer.h"
+#endif
 #include "WeightFormat.h"
 #include "app/MiciusTensorCodec.h"
 #include <cmath>
@@ -75,7 +78,15 @@ bool Matrix::Multiply(const float* x,float* y) const noexcept {
     if(!x || !y || !data || !b.elements || !rb)return false;
     for(uint32_t i=0;i<cols;++i)if(!std::isfinite(x[i]))return false;
     float values[256];const auto* p=static_cast<const uint8_t*>(data);
-    for(uint32_t row=0;row<rows;++row) {
+    uint32_t first=0;
+#if defined(MICIUS_ENABLE_Q4_ROWS4)
+    if(type==Type::Q4_K) {
+        first=rows-rows%4;
+        if(!detail::Q4Rows4(p,first,cols,x,y))return false;
+        p+=size_t(first)*rb;
+    }
+#endif
+    for(uint32_t row=first;row<rows;++row) {
         double sum=0;
         for(uint32_t col=0;col<cols;col+=static_cast<uint32_t>(b.elements),p+=b.bytes) {
             DecodeBlock(type,p,values);

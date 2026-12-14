@@ -320,7 +320,7 @@ extern "C" MiciusContext* Micius_FileEngineV1(const MiciusFileModel* model) { re
 extern "C" const MiciusConfig* Micius_FileConfigV1(const MiciusFileModel* model) { return model ? &model->config : nullptr; }
 extern "C" const char* Micius_FileArchitectureV1(const MiciusFileModel* model) { return model ? model->architecture.c_str() : nullptr; }
 extern "C" const char* Micius_FileWeightPathV1(const MiciusFileModel* model) {
-    return model ? (micius::internal::UsesFileWeights(model->engine) ? "gguf_block_dequant_ordered_f64" : "q8_32") : nullptr;
+    return model ? (micius::internal::UsesFileWeights(model->engine) ? micius::qk::Path(model->engine) : "q8_32") : nullptr;
 }
 extern "C" const char* Micius_FileContextDirectoryV1(const MiciusFileModel* model) { return model ? model->directory.c_str() : nullptr; }
 extern "C" const char* Micius_FileIdentityV1(const MiciusFileModel* model) { return model ? model->identity.c_str() : nullptr; }

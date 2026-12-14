@@ -1,0 +1,250 @@
+{
+  "status": "WP6_INDEPENDENT_REVIEW_PASS",
+  "run": "wp6-direct-20261213-231522-5137310d",
+  "archives": {
+    "REVIEW": {
+      "file": "wp6-direct-20261213-231522-5137310d-REVIEW.zip",
+      "bytes": 1209228,
+      "sha256": "81d6d31540e8e26e508b1b6cef468229f594fa0b600183c86bcccdffa6ac380f"
+    },
+    "FULL": {
+      "file": "wp6-direct-20261213-231522-5137310d-FULL.zip",
+      "bytes": 4887071886,
+      "sha256": "7f59cc844103add46c80c5311e9f0340706e9b81e1d705ed2c8fc5d70605c577"
+    }
+  },
+  "summary_sha256": "1ad6338e87417c7a5bcf3bd16f245ccda53590f333e5ebfed67a35cb4a8f989a",
+  "package_manifest_sha256": "c28ca467b284c61704f9cd3789d84e00513aa21a0d1901385bbdf80fdd52cb62",
+  "independent_FULL_replay": true,
+  "no_model_reads_in_replay": true,
+  "no_native_processes_in_replay": true,
+  "original_run_reads_in_replay": 0,
+  "real_inference_run_by_reviewer": 0,
+  "groups": 56,
+  "screens": {
+    "exact_numerical_integration": true,
+    "short_nonregression": true,
+    "long_nonregression": true,
+    "chat_lifecycle": true,
+    "cancellation_observed": true,
+    "cross_state_rejection": true
+  },
+  "numerical": {
+    "anchor_groups": 4,
+    "longtrace_groups": 2,
+    "bridge_groups": 8,
+    "bridge_targets_per_model": {
+      "llama3": 512,
+      "qwen3": 512
+    },
+    "cross_state_reject_groups": 2
+  },
+  "limits": [
+    "Two Q4_K_M and two Q8_0 models, fixed workloads, one host/toolchain, one inference thread pinned to CPU 4.",
+    "WP5 quality acceptance is reused through unchanged arithmetic and exact WP6 output bridges; no new full-corpus quality claim.",
+    "Timing screen is a fixed engineering threshold, not a statistical proof across every deployment.",
+    "Chat callback/load/memory records are auxiliary, not a separate formal TTFT nonregression claim."
+  ],
+  "review_sha256": "e468ffeb9f08b0979c6dffa70e96b53ef928760adc8a27a7ed082fb9cbc0b790",
+  "timing": {
+    "smollm2": {
+      "short": {
+        "pairs": 6,
+        "ratio": 0.9959884798170263,
+        "speed_percent": 99.59884798170263,
+        "paired_time_change_percent": 0.4027677291719822,
+        "order_medians": {
+          "selected": 0.9966498099622554,
+          "integrated": 0.9953271496717973
+        },
+        "minimum": 0.9808615917541392,
+        "maximum": 1.0146033058655954,
+        "variants": {
+          "selected": {
+            "ms_per_token": 18.2433765625,
+            "load_bind_sha_ms": 866.8250499999999,
+            "prefix_ms": 276.6728,
+            "qk_payload_bytes": 0.0,
+            "qk_capacity_bytes": 0.0,
+            "qk_scratch_bytes": 0.0
+          },
+          "integrated": {
+            "ms_per_token": 18.0544203125,
+            "load_bind_sha_ms": 866.38755,
+            "prefix_ms": 277.219,
+            "qk_payload_bytes": 0.0,
+            "qk_capacity_bytes": 0.0,
+            "qk_scratch_bytes": 0.0
+          }
+        },
+        "screen": true
+      }
+    },
+    "qwen2": {
+      "short": {
+        "pairs": 6,
+        "ratio": 1.0037797805224546,
+        "speed_percent": 100.37797805224547,
+        "paired_time_change_percent": -0.3765547579058892,
+        "order_medians": {
+          "selected": 1.0014550351465354,
+          "integrated": 1.0422344349253025
+        },
+        "minimum": 0.9918422657828057,
+        "maximum": 1.0687774389054652,
+        "variants": {
+          "selected": {
+            "ms_per_token": 73.7781671875,
+            "load_bind_sha_ms": 3841.76375,
+            "prefix_ms": 1166.9537,
+            "qk_payload_bytes": 0.0,
+            "qk_capacity_bytes": 0.0,
+            "qk_scratch_bytes": 0.0
+          },
+          "integrated": {
+            "ms_per_token": 73.46865,
+            "load_bind_sha_ms": 3828.7454,
+            "prefix_ms": 1151.02395,
+            "qk_payload_bytes": 0.0,
+            "qk_capacity_bytes": 0.0,
+            "qk_scratch_bytes": 0.0
+          }
+        },
+        "screen": true
+      }
+    },
+    "llama3": {
+      "short": {
+        "pairs": 6,
+        "ratio": 1.0029485126852613,
+        "speed_percent": 100.29485126852613,
+        "paired_time_change_percent": -0.2939844516411938,
+        "order_medians": {
+          "selected": 1.0038697976227726,
+          "integrated": 0.9985687164281143
+        },
+        "minimum": 0.989791094853413,
+        "maximum": 1.0095056759093426,
+        "variants": {
+          "selected": {
+            "ms_per_token": 101.720409375,
+            "load_bind_sha_ms": 2559.2385000000004,
+            "prefix_ms": 1615.1734999999999,
+            "qk_payload_bytes": 0.0,
+            "qk_capacity_bytes": 0.0,
+            "qk_scratch_bytes": 11264.0
+          },
+          "integrated": {
+            "ms_per_token": 101.42835,
+            "load_bind_sha_ms": 2547.687,
+            "prefix_ms": 1613.9567,
+            "qk_payload_bytes": 0.0,
+            "qk_capacity_bytes": 0.0,
+            "qk_scratch_bytes": 11264.0
+          }
+        },
+        "screen": true
+      },
+      "long": {
+        "pairs": 4,
+        "ratio": 0.9974048163380391,
+        "speed_percent": 99.74048163380391,
+        "paired_time_change_percent": 0.26019361641835825,
+        "order_medians": {
+          "selected": 0.9962398305712978,
+          "integrated": 0.9988755303252832
+        },
+        "minimum": 0.9955253595408629,
+        "maximum": 0.999895729576221,
+        "variants": {
+          "selected": {
+            "ms_per_token": 108.4144296875,
+            "load_bind_sha_ms": 2575.36495,
+            "prefix_ms": 53534.8102,
+            "qk_payload_bytes": 0.0,
+            "qk_capacity_bytes": 0.0,
+            "qk_scratch_bytes": 11264.0
+          },
+          "integrated": {
+            "ms_per_token": 108.82258437499999,
+            "load_bind_sha_ms": 2557.5153,
+            "prefix_ms": 53669.210999999996,
+            "qk_payload_bytes": 0.0,
+            "qk_capacity_bytes": 0.0,
+            "qk_scratch_bytes": 11264.0
+          }
+        },
+        "screen": true
+      }
+    },
+    "qwen3": {
+      "short": {
+        "pairs": 6,
+        "ratio": 1.0060895894894153,
+        "speed_percent": 100.60895894894153,
+        "paired_time_change_percent": -0.6052730843289722,
+        "order_medians": {
+          "selected": 1.0075082750251123,
+          "integrated": 1.0046709039537185
+        },
+        "minimum": 0.996092131685805,
+        "maximum": 1.0125819538409893,
+        "variants": {
+          "selected": {
+            "ms_per_token": 53.17586875,
+            "load_bind_sha_ms": 1605.5662499999999,
+            "prefix_ms": 825.7903,
+            "qk_payload_bytes": 0.0,
+            "qk_capacity_bytes": 0.0,
+            "qk_scratch_bytes": 4224.0
+          },
+          "integrated": {
+            "ms_per_token": 53.094171875,
+            "load_bind_sha_ms": 1608.8625,
+            "prefix_ms": 825.80705,
+            "qk_payload_bytes": 0.0,
+            "qk_capacity_bytes": 0.0,
+            "qk_scratch_bytes": 4224.0
+          }
+        },
+        "screen": true
+      },
+      "long": {
+        "pairs": 4,
+        "ratio": 0.999859628829744,
+        "speed_percent": 99.9859628829744,
+        "paired_time_change_percent": 0.0140390877087615,
+        "order_medians": {
+          "selected": 0.999859628829744,
+          "integrated": 0.9969965626245934
+        },
+        "minimum": 0.9890050891121002,
+        "maximum": 1.0049880361370866,
+        "variants": {
+          "selected": {
+            "ms_per_token": 73.401146875,
+            "load_bind_sha_ms": 1650.33835,
+            "prefix_ms": 31837.347,
+            "qk_payload_bytes": 0.0,
+            "qk_capacity_bytes": 0.0,
+            "qk_scratch_bytes": 4224.0
+          },
+          "integrated": {
+            "ms_per_token": 73.41143124999999,
+            "load_bind_sha_ms": 1654.4479000000001,
+            "prefix_ms": 31791.37505,
+            "qk_payload_bytes": 0.0,
+            "qk_capacity_bytes": 0.0,
+            "qk_scratch_bytes": 4224.0
+          }
+        },
+        "screen": true
+      }
+    }
+  },
+  "states": {
+    "WP5_selected_direct": "994f92c0d74ce21c334ff1f35f7166be7126cab0036ed486b07232f180e390b6",
+    "WP6_integrated_rc1": "33924bdac1e75241e94917a83949abca1dcdb965b0213dfeea8b05b9bd12154b"
+  },
+  "scope": "Archived WP6 actual-model evidence; final v0.7.4 packaging is qualified separately using synthetic models. Final version metadata changes conservative snapshot identity."
+}

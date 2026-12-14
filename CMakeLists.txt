@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(MICIUS VERSION 0.7.3 LANGUAGES CXX)
+project(MICIUS VERSION 0.7.4 LANGUAGES CXX)
+set(MICIUS_VERSION_LABEL "${PROJECT_VERSION}")
 
 include(CTest)
 include(GNUInstallDirs)
@@ -50,6 +51,25 @@ set(ALIGN "32" CACHE STRING "Loop alignment boundary in bytes")
 
 option(MICIUS_ENABLE_LEGACY_TUNING
        "Enable the original O3/debug/native/unroll/alignment tuning profile" ON)
+# DIRECT is the accepted candidate for strict INT8. Keep an explicit REFERENCE
+# option for reproduction; F64/CUSTOM retain REFERENCE on fresh build trees.
+set(_default_qk_backend REFERENCE)
+if(_int8)
+    set(_default_qk_backend DIRECT)
+endif()
+set(MICIUS_QK_BACKEND "${_default_qk_backend}" CACHE STRING "Q4/Q6 consumer: DIRECT or REFERENCE")
+set_property(CACHE MICIUS_QK_BACKEND PROPERTY STRINGS DIRECT REFERENCE)
+if(MICIUS_QK_BACKEND STREQUAL "REFERENCE")
+    set(MICIUS_QK_MODE 0)
+elseif(MICIUS_QK_BACKEND STREQUAL "DIRECT")
+    set(MICIUS_QK_MODE 1)
+else()
+    message(FATAL_ERROR "MICIUS_QK_BACKEND must be DIRECT or REFERENCE; experimental Q8_PANEL is not a release candidate")
+endif()
+if(MICIUS_QK_MODE AND (NOT MICIUS_BACKEND STREQUAL "INT8" OR MICIUS_ENABLE_FAST_MATH))
+    message(FATAL_ERROR "DIRECT QK consumption requires strict INT8")
+endif()
+option(MICIUS_ENABLE_Q4_ROWS4 "Consume Q4_K in four AVX2 output lanes" ${_release_simd})
 option(MICIUS_ENABLE_FAST_MATH
        "Enable the original -ffast-math behavior (weakens model-data validation)" OFF)
 option(MICIUS_ENABLE_LTO
@@ -385,6 +405,7 @@ set(ALL_SRC_FILES
     src/AI/I17AttentionScore.cpp
     src/AI/I19AttentionScore.cpp
     src/AI/i25/PanelGEMV.cpp
+    src/AI/QKExecution.cpp
     src/AI/I2Diagnostic.cpp
     src/AI/I3Intervention.cpp
     src/AI/I4MixedPrecision.cpp
@@ -503,6 +524,7 @@ endif()
 
 add_library(micius_core STATIC ${MICIUS_CORE_SOURCES})
 add_library(MICIUS::core ALIAS micius_core)
+target_compile_definitions(micius_core PRIVATE MICIUS_QK_MODE=${MICIUS_QK_MODE})
 if(MICIUS_I19_SCORE_GROUP3)
     target_compile_definitions(micius_core PRIVATE MICIUS_I19_SCORE_GROUP3=1)
     set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/src/AI/I19AttentionScore.cpp"
@@ -765,16 +787,46 @@ if(_int8 AND NOT MSVC)
     endforeach()
 endif()
 
-add_library(micius_quant STATIC src/app/MiciusTensorCodec.cpp src/quant/WeightFormat.cpp)
+add_library(micius_quant STATIC src/app/MiciusTensorCodec.cpp src/quant/WeightFormat.cpp src/quant/IntegerConsumer.cpp)
 add_library(MICIUS::quant ALIAS micius_quant)
 set_target_properties(micius_quant PROPERTIES EXPORT_NAME quant)
 target_include_directories(micius_quant PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}> PRIVATE src include/app)
 target_compile_features(micius_quant PRIVATE cxx_std_20)
 if(MSVC)
+    set_property(SOURCE src/quant/IntegerConsumer.cpp APPEND PROPERTY COMPILE_OPTIONS /arch:AVX2)
+else()
+    set_property(SOURCE src/quant/IntegerConsumer.cpp APPEND PROPERTY COMPILE_OPTIONS -mavx2 -fno-fast-math -ffp-contract=off)
+endif()
+if(MSVC)
     target_compile_options(micius_quant PRIVATE /fp:strict)
 else()
     target_compile_options(micius_quant PRIVATE -fno-fast-math -ffp-contract=off)
+endif()
+if(MICIUS_ENABLE_Q4_ROWS4)
+    if(MICIUS_ENABLE_FAST_MATH)
+        message(FATAL_ERROR "Q4 rows4 requires strict F32 decode and ordered F64 accumulation")
+    endif()
+    target_sources(micius_quant PRIVATE src/quant/Q4Consumer.cpp)
+    target_compile_definitions(micius_quant PRIVATE MICIUS_ENABLE_Q4_ROWS4=1)
+    if(MSVC)
+        target_compile_options(micius_quant PRIVATE /arch:AVX2)
+    elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
+        target_compile_options(micius_quant PRIVATE "-march=${ARCH}" -mavx2 -mfma -mprefer-vector-width=256)
+        foreach(feature avxvnni avx512vnni avxvnniint8 avxvnniint16)
+            check_cxx_compiler_flag("-mno-${feature}" MICIUS_QUANT_HAS_DISABLE_${feature})
+            if(MICIUS_QUANT_HAS_DISABLE_${feature})
+                target_compile_options(micius_quant PRIVATE "-mno-${feature}")
+                target_link_options(micius_quant INTERFACE "-mno-${feature}")
+            endif()
+        endforeach()
+    else()
+        message(FATAL_ERROR "Q4 rows4 requires an AVX2 compiler; disable MICIUS_ENABLE_Q4_ROWS4 for the scalar fallback")
+    endif()
+    micius_enable_ipo(micius_quant)
+    if(MICIUS_ENABLE_LTO AND MICIUS_LLD_AVAILABLE)
+        target_link_options(micius_quant INTERFACE -fuse-ld=lld)
+    endif()
 endif()
 target_link_libraries(micius_core PUBLIC micius_quant)
 add_library(micius_gguf STATIC
@@ -869,7 +921,7 @@ if(MICIUS_BUILD_CLI)
     string(REPLACE "\r\n" "\n" MICIUS_CLI_ARTWORK "${MICIUS_CLI_ARTWORK}")
     configure_file(cmake/CliArtwork.h.in generated/CliArtwork.h @ONLY)
     target_include_directories(micius_cli PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
-    target_compile_definitions(micius_cli PRIVATE MICIUS_VERSION_STRING="${PROJECT_VERSION}")
+    target_compile_definitions(micius_cli PRIVATE MICIUS_VERSION_STRING="${MICIUS_VERSION_LABEL}")
     target_link_libraries(micius_cli PRIVATE micius_shell)
     micius_configure_executable(micius_cli)
     install(TARGETS micius_cli RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
@@ -1184,6 +1236,7 @@ if(ARCH STREQUAL "native")
     cmake_host_system_information(RESULT _cpu QUERY PROCESSOR_DESCRIPTION)
     string(APPEND _state_identity ";${_cpu}")
 endif()
+string(APPEND _state_identity ";QK_BACKEND=${MICIUS_QK_BACKEND};QK_MODE=${MICIUS_QK_MODE}")
 string(SHA256 _state_hash "${_state_identity}")
 target_compile_definitions(micius_core PRIVATE MICIUS_STATE_CONTRACT_ID="${_state_hash}")
 if(MSVC AND MICIUS_STATIC_RUNTIME)
@@ -1195,14 +1248,41 @@ if(BUILD_TESTING AND MICIUS_PARSER_LLAMA AND MICIUS_PARSER_QWEN2 AND MICIUS_PARS
     add_executable(m4_weight_probe tests/weight_format_probe.cpp)
     target_include_directories(m4_weight_probe PRIVATE src)
     target_link_libraries(m4_weight_probe PRIVATE micius_quant)
+    if(MICIUS_QK_MODE)
+        add_test(NAME qk_dense_forward_contract COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/qk_dense_forward_tests.py" $<TARGET_FILE:m1_model_probe> ${MICIUS_QK_MODE})
+    else()
     add_test(NAME dense_weight_forward_contract COMMAND "${Python3_EXECUTABLE}" -B
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/dense_forward_tests.py" $<TARGET_FILE:m1_model_probe> $<TARGET_FILE:m4_weight_probe>)
+    endif()
     if(TARGET m3_session_probe)
         add_test(NAME dense_delivery_runner COMMAND "${Python3_EXECUTABLE}" -B
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/m4_runner_tests.py" $<TARGET_FILE:m3_session_probe> $<TARGET_FILE:m1_model_probe>
-            $<TARGET_FILE:m2_token_probe> $<TARGET_FILE:m2_chat_contract>)
+            $<TARGET_FILE:m2_token_probe> $<TARGET_FILE:m2_chat_contract> "${MICIUS_QK_MODE}")
         add_test(NAME dense_text_session_contract COMMAND "${Python3_EXECUTABLE}" -B
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/dense_text_tests.py" $<TARGET_FILE:m2_token_probe>
             $<TARGET_FILE:m2_chat_contract> $<TARGET_FILE:m3_session_probe>)
     endif()
+endif()
+
+# The same independent oracle checks both the optimized dispatcher and its tail.
+if(BUILD_TESTING)
+    add_executable(q4_rows4_contract tests/q4_rows4_contract.cpp)
+    target_include_directories(q4_rows4_contract PRIVATE src)
+    target_link_libraries(q4_rows4_contract PRIVATE micius_quant)
+    if(MSVC)
+        target_compile_options(q4_rows4_contract PRIVATE /fp:strict)
+    else()
+        target_compile_options(q4_rows4_contract PRIVATE -fno-fast-math -ffp-contract=off)
+    endif()
+    micius_configure_executable(q4_rows4_contract)
+    add_test(NAME q4_rows4_contract COMMAND q4_rows4_contract)
+endif()
+
+# Retain the independent integer/guard-page oracle in the source distribution.
+if(BUILD_TESTING AND WIN32 AND _release_simd AND CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+    micius_add_contract_test(qk_integer_contract "${CMAKE_CURRENT_SOURCE_DIR}/tests/qk/qk_integer_contract.cpp")
+    target_include_directories(qk_integer_contract PRIVATE src include/AI include/app tests/qk)
+    target_link_libraries(qk_integer_contract PRIVATE micius_build_options psapi)
+    target_compile_options(qk_integer_contract PRIVATE -fno-fast-math -ffp-contract=off)
 endif()

@@ -1,6 +1,6 @@
 # 构建与配置
 
-v0.7.3 从解压后的源码根目录构建，INT8/F64 安装到各自独立前缀。固定实机功能验收已通过，范围和限制见 [v0.7.3 发布记录](RELEASE_0_7_3.md)。原模块见 [M1 SDK](M1-MODULES-AND-ABI.md)，持久化与采样见 [M3](M3-PERSISTENCE-AND-SAMPLING.md)，新增架构和混合权重见 [M4](M4-DENSE-GGUF-AND-WEIGHTS.md)。
+v0.7.4 从解压后的源码根目录构建，INT8/F64 安装到各自独立前缀。WP5 质量/性能验收和 WP6 集成验收已通过，范围和限制见 [v0.7.4 发布记录](RELEASE_0_7_4.md)。原模块见 [M1 SDK](M1-MODULES-AND-ABI.md)，持久化与采样见 [M3](M3-PERSISTENCE-AND-SAMPLING.md)，新增架构和混合权重见 [M4](M4-DENSE-GGUF-AND-WEIGHTS.md)。
 
 Windows x64 发布配置使用 MSYS2 Clang64、CMake ≥ 3.21、Ninja 和 Python 3.8+。默认启用的文本组件还需要 pkg-config 和 Clang64 的 PCRE2-8。运行时将 Clang64 的 `bin` 加入 `PATH`。脚本默认查找 `/c/msys64/clang64/bin`，自定义路径可设置 `MICIUS_CLANG64_BIN`。本次验证使用 Clang 22.1.8 和 C++20。
 
@@ -49,4 +49,6 @@ INT8 配置选择 `I1_BACKEND=AVX2`、I10/I11/I13/I15/I17/I19、I22 描述符释
 
 普通命令的 `gemv_backend` 根据当前模型绑定状态报告实际选择。四行路径为 `w8a8_avx2_panel4`，尾行回退为 `w8a8_avx2_row4`。
 
-M4 两套完整测试分别为 INT8 33 项、F64 26 项。上表的激活/GEMV 约定针对原 Q8_32 路径；混合权重和扩展架构改用 `gguf_block_dequant_ordered_f64`，不量化激活。`MICIUS_PARSER_LLAMA`、`MICIUS_PARSER_QWEN2`、`MICIUS_PARSER_QWEN3` 分别控制三个架构模块。源代码与 SDK 的版本为 0.7.3，验收范围见 v0.7.3 发布说明；最终交付包的重建结果另见包外交付核验报告。
+完整源码测试为 INT8 35 项、F64 28 项。严格 INT8 的新配置默认 `MICIUS_QK_BACKEND=DIRECT`：Q4_K/Q6_K 使用共享 block32 A8、整数点积与有序 F64 缩放，路径标识为 `gguf_q4_q6_a8_integer`。F64 或显式 `-DMICIUS_QK_BACKEND=REFERENCE` 保留 `gguf_block_dequant_ordered_f64`。上述 Q8_32 路径及一般非 QK 张量消费规则保持不变；Q4_K_M 的路径应以实际绑定张量为准。
+
+`MICIUS_PARSER_LLAMA`、`MICIUS_PARSER_QWEN2`、`MICIUS_PARSER_QWEN3` 分别控制三个架构模块。`MICIUS_QK_BACKEND=Q8_PANEL`、F64+DIRECT、DIRECT+fast-math 会被拒绝。源代码与 SDK 版本为 0.7.4，最终交付包重建结果另见包外核验报告。

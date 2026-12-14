@@ -31,6 +31,9 @@ public:
     size_t capacity_bytes() const noexcept{return weights_.capacity()+4*scales_.capacity();}
     PackStatus Pack(std::span<const int8_t>,std::span<const QuantDescriptor>,uint32_t,uint32_t,
                     size_t budget=std::numeric_limits<size_t>::max()) noexcept;
+    using BlockGenerator=bool(*)(void*,uint32_t,uint32_t,int8_t*,float*) noexcept;
+    // Private bounded-scratch streaming pack. Source is validated by the binder.
+    PackStatus PackGenerated(uint32_t,uint32_t,void*,BlockGenerator,size_t) noexcept;
     void Swap(Matrix&) noexcept;
 };
 

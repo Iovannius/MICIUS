@@ -109,7 +109,7 @@ def forward(folder, probe, model, inputs):
         data = dict(line.split('=', 1) for line in text.splitlines() if '=' in line)
         require(data.get('steps') == str(rows) and data.get('reset_replay') == 'PASS', 'Incomplete forward/reset')
         require(data.get('architecture') in ('llama', 'qwen2', 'qwen3') and
-                data.get('weight_path') in ('q8_32', 'gguf_block_dequant_ordered_f64'), 'Unknown execution route')
+                data.get('weight_path') in ('q8_32', 'gguf_block_dequant_ordered_f64', 'gguf_q4_q6_a8_integer', 'gguf_q4_q6_requant_q8_panel4'), 'Unknown execution route')
         vocab = int(data['vocab'])
         raw = (out / 'logits.f32').read_bytes()
         require(vocab > 0 and len(raw) == rows * vocab * 4, 'Missing logits')

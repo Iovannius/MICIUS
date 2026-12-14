@@ -1,0 +1,318 @@
+{
+  "status": "BOUNDED_ACCEPTANCE_SCREEN_PASS",
+  "scope": "FORMAL_USER_TERMINAL",
+  "groups": 84,
+  "screens": {
+    "bounded_quality": true,
+    "doubled_short_decode": true,
+    "q8_short_nonregression": true,
+    "cancellation_observed": true,
+    "functional_replay": true
+  },
+  "automatic_adoption": false,
+  "source_run": "wp5-direct-20261211-085924-133c7578",
+  "source_summary_sha256": "61fb37072f65b72304ad8c01806e5693044c087b14d548d10bd25c8fdbd72d3e",
+  "quality": {
+    "llama3": {
+      "targets": 32768,
+      "reference_mean_nll": 2.197505978553387,
+      "direct_mean_nll": 2.1981661950729587,
+      "mean_delta_nll": 0.0006602165195722027,
+      "ppl_ratio": 1.0006604345104697,
+      "mean_kl": 0.0005533980886402619,
+      "argmax_agreement": 0.9873046875,
+      "delta_quantiles": {
+        "0.5": 1.1432403397293456e-06,
+        "0.9": 0.03908453961423709,
+        "0.95": 0.06194344150323086,
+        "0.99": 0.11663661305749806,
+        "0.999": 0.18976568515354195
+      },
+      "exceedances": {
+        "0.1": 513,
+        "0.5": 1,
+        "1.0": 0
+      }
+    },
+    "qwen3": {
+      "targets": 32768,
+      "reference_mean_nll": 2.4876634468466268,
+      "direct_mean_nll": 2.4880730632862935,
+      "mean_delta_nll": 0.000409616439666471,
+      "ppl_ratio": 1.000409700343936,
+      "mean_kl": 0.0012570925628268726,
+      "argmax_agreement": 0.981658935546875,
+      "delta_quantiles": {
+        "0.5": 9.587156863943846e-07,
+        "0.9": 0.06286260184786056,
+        "0.95": 0.09952438085006865,
+        "0.99": 0.18710256719507,
+        "0.999": 0.35422111237409093
+      },
+      "exceedances": {
+        "0.1": 1624,
+        "0.5": 10,
+        "1.0": 0
+      }
+    }
+  },
+  "performance": {
+    "smollm2": {
+      "short": {
+        "pairs": 6,
+        "median": 1.0024715447023123,
+        "minimum": 0.921346044604306,
+        "maximum": 1.027789611289243,
+        "wins": 3,
+        "ratios": [
+          1.027789611289243,
+          0.9457596034031444,
+          0.9853512672270874,
+          0.921346044604306,
+          1.0242780273880243,
+          1.019591822177537
+        ],
+        "order_groups": {
+          "False": {
+            "pairs": 3,
+            "median": 1.0242780273880243,
+            "minimum": 0.921346044604306,
+            "maximum": 1.027789611289243,
+            "wins": 2,
+            "ratios": [
+              1.027789611289243,
+              0.921346044604306,
+              1.0242780273880243
+            ]
+          },
+          "True": {
+            "pairs": 3,
+            "median": 0.9853512672270874,
+            "minimum": 0.9457596034031444,
+            "maximum": 1.019591822177537,
+            "wins": 1,
+            "ratios": [
+              0.9457596034031444,
+              0.9853512672270874,
+              1.019591822177537
+            ]
+          }
+        }
+      }
+    },
+    "qwen2": {
+      "short": {
+        "pairs": 6,
+        "median": 1.0227720638853914,
+        "minimum": 0.9952036888972502,
+        "maximum": 1.0985486218431155,
+        "wins": 5,
+        "ratios": [
+          1.027108235181333,
+          1.0404877530610732,
+          1.01843589258945,
+          1.01798776425094,
+          0.9952036888972502,
+          1.0985486218431155
+        ],
+        "order_groups": {
+          "False": {
+            "pairs": 3,
+            "median": 1.01798776425094,
+            "minimum": 0.9952036888972502,
+            "maximum": 1.027108235181333,
+            "wins": 2,
+            "ratios": [
+              1.027108235181333,
+              1.01798776425094,
+              0.9952036888972502
+            ]
+          },
+          "True": {
+            "pairs": 3,
+            "median": 1.0404877530610732,
+            "minimum": 1.01843589258945,
+            "maximum": 1.0985486218431155,
+            "wins": 3,
+            "ratios": [
+              1.0404877530610732,
+              1.01843589258945,
+              1.0985486218431155
+            ]
+          }
+        }
+      }
+    },
+    "llama3": {
+      "short": {
+        "pairs": 6,
+        "median": 10.382842011025803,
+        "minimum": 9.758107775571421,
+        "maximum": 10.825589469315902,
+        "wins": 6,
+        "ratios": [
+          10.646968831365163,
+          10.192048833875488,
+          10.151841615269404,
+          10.573635188176118,
+          10.825589469315902,
+          9.758107775571421
+        ],
+        "order_groups": {
+          "False": {
+            "pairs": 3,
+            "median": 10.646968831365163,
+            "minimum": 10.573635188176118,
+            "maximum": 10.825589469315902,
+            "wins": 3,
+            "ratios": [
+              10.646968831365163,
+              10.573635188176118,
+              10.825589469315902
+            ]
+          },
+          "True": {
+            "pairs": 3,
+            "median": 10.151841615269404,
+            "minimum": 9.758107775571421,
+            "maximum": 10.192048833875488,
+            "wins": 3,
+            "ratios": [
+              10.192048833875488,
+              10.151841615269404,
+              9.758107775571421
+            ]
+          }
+        }
+      },
+      "long": {
+        "pairs": 4,
+        "median": 9.580790675196429,
+        "minimum": 9.536890200424171,
+        "maximum": 9.642933378976336,
+        "wins": 4,
+        "ratios": [
+          9.589060921756245,
+          9.572520428636615,
+          9.536890200424171,
+          9.642933378976336
+        ],
+        "order_groups": {
+          "False": {
+            "pairs": 2,
+            "median": 9.61599715036629,
+            "minimum": 9.589060921756245,
+            "maximum": 9.642933378976336,
+            "wins": 2,
+            "ratios": [
+              9.589060921756245,
+              9.642933378976336
+            ]
+          },
+          "True": {
+            "pairs": 2,
+            "median": 9.554705314530393,
+            "minimum": 9.536890200424171,
+            "maximum": 9.572520428636615,
+            "wins": 2,
+            "ratios": [
+              9.572520428636615,
+              9.536890200424171
+            ]
+          }
+        }
+      }
+    },
+    "qwen3": {
+      "short": {
+        "pairs": 6,
+        "median": 10.486696733582813,
+        "minimum": 10.093356124913619,
+        "maximum": 10.583418689489172,
+        "wins": 6,
+        "ratios": [
+          10.583418689489172,
+          10.492109737612958,
+          10.444600852265859,
+          10.481283729552667,
+          10.521140700003746,
+          10.093356124913619
+        ],
+        "order_groups": {
+          "False": {
+            "pairs": 3,
+            "median": 10.521140700003746,
+            "minimum": 10.481283729552667,
+            "maximum": 10.583418689489172,
+            "wins": 3,
+            "ratios": [
+              10.583418689489172,
+              10.481283729552667,
+              10.521140700003746
+            ]
+          },
+          "True": {
+            "pairs": 3,
+            "median": 10.444600852265859,
+            "minimum": 10.093356124913619,
+            "maximum": 10.492109737612958,
+            "wins": 3,
+            "ratios": [
+              10.492109737612958,
+              10.444600852265859,
+              10.093356124913619
+            ]
+          }
+        }
+      },
+      "long": {
+        "pairs": 4,
+        "median": 7.600726350065091,
+        "minimum": 7.493378071865837,
+        "maximum": 7.78015032634626,
+        "wins": 4,
+        "ratios": [
+          7.557306446719307,
+          7.644146253410874,
+          7.78015032634626,
+          7.493378071865837
+        ],
+        "order_groups": {
+          "False": {
+            "pairs": 2,
+            "median": 7.525342259292572,
+            "minimum": 7.493378071865837,
+            "maximum": 7.557306446719307,
+            "wins": 2,
+            "ratios": [
+              7.557306446719307,
+              7.493378071865837
+            ]
+          },
+          "True": {
+            "pairs": 2,
+            "median": 7.7121482898785665,
+            "minimum": 7.644146253410874,
+            "maximum": 7.78015032634626,
+            "wins": 2,
+            "ratios": [
+              7.644146253410874,
+              7.78015032634626
+            ]
+          }
+        }
+      }
+    }
+  },
+  "limitations": [
+    "Fixed nonrandom corpus: 16 documents and 32768 targets per mixed model; corpus screening is not general quality equivalence.",
+    "Chinese prose and math examples are authored/generated; code is MICIUS source. Not external benchmark or reasoning accuracy.",
+    "Position bands have different document composition; matched tails are descriptive controls for four selected documents.",
+    "Mean NLL limits and speed screens are predeclared engineering gates, not statistical population guarantees.",
+    "Chat exercises persistence/interaction mechanics, not semantic answer quality. Fixed 32-token reply limit may truncate text.",
+    "First visible callback includes prefill and may combine token bytes; it is not first-token latency.",
+    "Short speed ratios are paired single-thread measurements. Long timing, load, memory and chat latency require manual review.",
+    "Reference remains the fixed Q4/Q6 F64 consumer within the INT8 build, not a newly optimized baseline.",
+    "No automatic adoption, release, ABI change, or shared-activation calibration experiment."
+  ]
+}

@@ -1592,9 +1592,10 @@ ReferenceStepResult AIEngineFront::RunReferenceToken(
         panel=i25_panels ? &i25_panels->matrices[size_t(layer_index)*5U+0U] : nullptr;
 #endif
         if (fw) {
-            if (!fw->q.Multiply(reference_normed.get(),reference_qkv.get()) ||
-                !fw->k.Multiply(reference_normed.get(),reference_qkv.get()+q_dim) ||
-                !fw->v.Multiply(reference_normed.get(),reference_qkv.get()+q_dim+kv_dim))
+            auto& e=*file_weights->executor;e.Begin(reference_normed.get(),hidden_dim);
+            if (!e.PreparedMultiply(fw->q,reference_qkv.get(),micius::qk::Role::Q) ||
+                !e.PreparedMultiply(fw->k,reference_qkv.get()+q_dim,micius::qk::Role::K) ||
+                !e.PreparedMultiply(fw->v,reference_qkv.get()+q_dim+kv_dim,micius::qk::Role::V))
                 return ReferenceStepResult::NUMERIC_ERROR;
             math_status=ReferenceMathStatus::OK;
         } else math_status = gemv(
@@ -1869,7 +1870,7 @@ ReferenceStepResult AIEngineFront::RunReferenceToken(
 #if defined(MICIUS_I25_PANEL_GEMV)
         panel=i25_panels ? &i25_panels->matrices[size_t(layer_index)*5U+1U] : nullptr;
 #endif
-        math_status = fw ? (fw->o.Multiply(reference_attention.get(),reference_projection.get()) ? ReferenceMathStatus::OK : ReferenceMathStatus::NUMERIC_ERROR) : gemv(
+        math_status = fw ? (file_weights->executor->Multiply(fw->o,reference_attention.get(),reference_projection.get(),micius::qk::Role::O) ? ReferenceMathStatus::OK : ReferenceMathStatus::NUMERIC_ERROR) : gemv(
             layer.o_weight,
             layer.o_scales,
             layer.o_compact_scales,
@@ -1925,6 +1926,7 @@ ReferenceStepResult AIEngineFront::RunReferenceToken(
             return preparation_status == Q8_32_GEMVStatus::NUMERIC_ERROR
                 ? ReferenceStepResult::NUMERIC_ERROR : ReferenceStepResult::INVALID_MODEL_DATA;
 #endif
+        if(fw)file_weights->executor->Begin(reference_normed.get(),hidden_dim);
         MICIUS_D1_TAG(Gate);
 #if MICIUS_I4_MODE
         i4_op=micius::i4::Op::Gate;
@@ -1940,7 +1942,7 @@ ReferenceStepResult AIEngineFront::RunReferenceToken(
 #if defined(MICIUS_I25_PANEL_GEMV)
         panel=i25_panels ? &i25_panels->matrices[size_t(layer_index)*5U+2U] : nullptr;
 #endif
-        math_status = fw ? (fw->gate.Multiply(reference_normed.get(),reference_gate.get()) ? ReferenceMathStatus::OK : ReferenceMathStatus::NUMERIC_ERROR) : gemv(
+        math_status = fw ? (file_weights->executor->PreparedMultiply(fw->gate,reference_gate.get(),micius::qk::Role::Gate) ? ReferenceMathStatus::OK : ReferenceMathStatus::NUMERIC_ERROR) : gemv(
             layer.gate_weight,
             layer.gate_scales,
             layer.gate_compact_scales,
@@ -1967,7 +1969,7 @@ ReferenceStepResult AIEngineFront::RunReferenceToken(
 #if defined(MICIUS_I25_PANEL_GEMV)
         panel=i25_panels ? &i25_panels->matrices[size_t(layer_index)*5U+3U] : nullptr;
 #endif
-        math_status = fw ? (fw->up.Multiply(reference_normed.get(),reference_up.get()) ? ReferenceMathStatus::OK : ReferenceMathStatus::NUMERIC_ERROR) : gemv(
+        math_status = fw ? (file_weights->executor->PreparedMultiply(fw->up,reference_up.get(),micius::qk::Role::Up) ? ReferenceMathStatus::OK : ReferenceMathStatus::NUMERIC_ERROR) : gemv(
             layer.up_weight,
             layer.up_scales,
             layer.up_compact_scales,
@@ -2012,7 +2014,7 @@ ReferenceStepResult AIEngineFront::RunReferenceToken(
 #if defined(MICIUS_I25_PANEL_GEMV)
         panel=i25_panels ? &i25_panels->matrices[size_t(layer_index)*5U+4U] : nullptr;
 #endif
-        math_status = fw ? (fw->down.Multiply(reference_gate.get(),reference_projection.get()) ? ReferenceMathStatus::OK : ReferenceMathStatus::NUMERIC_ERROR) : gemv(
+        math_status = fw ? (file_weights->executor->Multiply(fw->down,reference_gate.get(),reference_projection.get(),micius::qk::Role::Down) ? ReferenceMathStatus::OK : ReferenceMathStatus::NUMERIC_ERROR) : gemv(
             layer.down_weight,
             layer.down_scales,
             layer.down_compact_scales,
@@ -2062,7 +2064,7 @@ ReferenceStepResult AIEngineFront::RunReferenceToken(
 #if defined(MICIUS_I25_PANEL_GEMV)
     panel=i25_panels ? &i25_panels->matrices.back() : nullptr;
 #endif
-    math_status = file_weights ? (file_weights->output.Multiply(reference_normed.get(),reference_logits.get()) ? ReferenceMathStatus::OK : ReferenceMathStatus::NUMERIC_ERROR) : gemv(
+    math_status = file_weights ? (file_weights->executor->Multiply(file_weights->output,reference_normed.get(),reference_logits.get(),micius::qk::Role::Output) ? ReferenceMathStatus::OK : ReferenceMathStatus::NUMERIC_ERROR) : gemv(
         engine_quant_weights,
         engine_scales,
         engine_compact_scales,
@@ -2449,7 +2451,8 @@ std::span<const micius::i25::RetiredWeight> AIEngineFront::I25Retired() const no
 }
 
 // Only a fresh file context enters this path. All borrowed storage is owned by
-// its MiciusFileModel and outlives the engine. No expanded model-sized shadow.
+// its MiciusFileModel and outlives the engine. The explicit Q8_PANEL experiment
+// additionally owns packed Q8 matrices; DIRECT retains the native blocks.
 bool AIEngineFront::BindFileModel(micius::internal::FileWeights&& weights) {
     if(model_bound || speculative_enabled || weights.layers.size()!=config.num_layers)return false;
     std::vector<MiciusLayerWeights> layers(config.num_layers);
@@ -2459,6 +2462,11 @@ bool AIEngineFront::BindFileModel(micius::internal::FileWeights&& weights) {
         l.q_bias=w.qb;l.k_bias=w.kb;l.v_bias=w.vb;l.split_half_rope=weights.split_half;
     }
     auto owned=std::make_unique<micius::internal::FileWeights>(std::move(weights));
+    std::vector<const micius::quant::Matrix*> matrices;
+    for(const auto& l:owned->layers)for(const auto* m:{&l.q,&l.k,&l.v,&l.o,&l.gate,&l.up,&l.down})matrices.push_back(m);
+    matrices.push_back(&owned->output);
+    owned->executor=std::make_unique<micius::qk::Executor>(micius::qk::Mode());
+    if(!owned->executor->Bind(matrices))return false;
     if(owned->rope_factors) {
         for(uint32_t pos=0;pos<config.max_seq_len;++pos) for(uint32_t i=0;i<config.head_dim;i+=2) {
             const float angle=(float(pos)/std::pow(config.rope_freq_base,float(i)/float(config.head_dim)))/owned->rope_factors[i/2];
@@ -2471,4 +2479,8 @@ bool AIEngineFront::BindFileModel(micius::internal::FileWeights&& weights) {
     norm_weight_final=owned->final_norm;
     model_layers=std::move(layers);file_weights=std::move(owned);model_bound=true;
     return ResetState();
+}
+
+micius::qk::Stats AIEngineFront::QKStats() const noexcept {
+    return file_weights && file_weights->executor ? file_weights->executor->stats() : micius::qk::Stats{};
 }
