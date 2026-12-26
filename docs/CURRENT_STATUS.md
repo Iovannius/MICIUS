@@ -1,9 +1,7 @@
-# Current status: v0.7.4
+# Current status: v0.7.5 integration
 
-The source release packages the WP5 accepted direct Q4_K/Q6_K consumer and the WP6 accepted default integration. Fresh strict INT8 builds select DIRECT; F64 and CUSTOM retain REFERENCE. v0.7.3 remains the frozen previous release.
+The integrated source contains WP8 R2 portability and WP9 audited templates. Joint calibration is rejected and absent. The v0.7.4 arithmetic/public ABI is frozen; autoregressive execution remains single-threaded. The standard SDK adds a shared native build workflow and the Windows CLI uses x86-64-v3.
 
-WP5 bounded acceptance and WP6 integration acceptance are complete. Final packaging keeps every arithmetic source and public header identical to WP6. Public runtime ABI is 0x00060003; conservative source/build snapshot identity changes with the final version metadata. Existing snapshots require their original matching build.
+Parent-stage Debian and template evidence is complete within the documented bounds. Final artifact checks and pending final Debian execution are recorded separately in the delivery report. No Git commit or remote publication is claimed.
 
-See [release notes](RELEASE_0_7_4.md), [direct contract](QK_DIRECT.md) and [build instructions](BUILD_AND_CONFIGURATION.md). External delivery records qualify the actual source/SDK ZIPs using synthetic inputs. Git integration and publication are user operations, not claimed by the package.
-
-Joint calibration, new public ABI, Q8_PANEL promotion and broader model/quality claims are deferred. Historical documents retain the conclusions and defaults of their own dates.
+See [release notes](RELEASE_0_7_5.md), [templates](CHAT_TEMPLATES.md), [build instructions](BUILD_AND_CONFIGURATION.md) and [SDK](SDK.md). Historical documents retain the defaults and conclusions of their original dates.

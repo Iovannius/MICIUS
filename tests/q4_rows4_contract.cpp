@@ -62,18 +62,8 @@ struct Fixture {
     }
     void check(const float* y) const {need(std::memcmp(y,expected.data(),expected.size()*4)==0,"Q4 independent ordered oracle mismatch");}
 };
-#ifdef _WIN32
-struct Guard {
-    void* base{};void* data{};
-    explicit Guard(size_t bytes){
-        SYSTEM_INFO s{};GetSystemInfo(&s);const size_t n=(bytes+s.dwPageSize-1)/s.dwPageSize*s.dwPageSize;
-        base=VirtualAlloc(nullptr,n+s.dwPageSize,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE);need(base!=nullptr,"guard allocation failed");
-        DWORD old=0;need(VirtualProtect(static_cast<char*>(base)+n,s.dwPageSize,PAGE_NOACCESS,&old)!=0,"guard page failed");
-        data=static_cast<char*>(base)+n-bytes;
-    }
-    ~Guard(){if(base)VirtualFree(base,0,MEM_RELEASE);}
-};
-#endif
+#include "guard_pages.h"
+using Guard=GuardPages;
 static void selftest(){
     std::vector<float> all;unsigned cases=0;
     for(uint32_t rows:{1U,2U,3U,4U,5U,7U,8U,9U,17U})
@@ -86,16 +76,14 @@ static void selftest(){
                 all.insert(all.end(),y.begin()+1,y.end()-1);++cases;
             }
     unsigned guard_cases=0;
-#ifdef _WIN32
     for(uint32_t rows:{4U,5U,7U,8U}){
         Fixture f(rows,256,rows,true);Guard w(f.matrix.bytes),x(256*4),y(rows*4);
         std::memcpy(w.data,f.matrix.data,f.matrix.bytes);std::memcpy(x.data,f.input.data(),256*4);
         q::Matrix m=f.matrix;m.data=w.data;
-        need(m.Multiply(static_cast<float*>(x.data),static_cast<float*>(y.data)),"guarded consume failed");
-        f.check(static_cast<float*>(y.data));++guard_cases;
+        need(m.Multiply(reinterpret_cast<float*>(x.data),reinterpret_cast<float*>(y.data)),"guarded consume failed");
+        f.check(reinterpret_cast<float*>(y.data));++guard_cases;
     }
 
-#endif
     Fixture f(4,256,17,false);float y[4];
     for(float bad:{std::numeric_limits<float>::quiet_NaN(),std::numeric_limits<float>::infinity()}){
         auto v=f.input;v[127]=bad;need(!f.matrix.Multiply(v.data(),y),"nonfinite activation accepted");}

@@ -55,7 +55,7 @@ def orchestration(root, probe, templates):
         work = results / ('m3-20000101-000000-'+f'{index:08x}');work.mkdir()
         (work/'logs').mkdir()
         import shutil
-        shutil.copyfile(probe, work/'probe.exe')
+        shutil.copy2(probe, work/'probe.exe')
         receipt = {'unit':'M3','status':'PREPARED','manifest_sha256':run.digest(root/'manifest.json'),
                    'profiles': {b:{'session_tools':{k:{'path':'probe.exe','sha256':run.digest(work/'probe.exe')}
                                 for k in ('session','cli')}} for b in ('INT8','F64')}}

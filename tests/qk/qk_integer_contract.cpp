@@ -1,19 +1,8 @@
 #include "fixture.h"
 #include "AI/QKExecution.h"
 #include <limits>
-struct Guarded {
-    unsigned char* base=nullptr;
-    unsigned char* data=nullptr;
-    explicit Guarded(size_t bytes) {
-        SYSTEM_INFO s{};GetSystemInfo(&s);const size_t page=s.dwPageSize;
-        need(bytes<=page,"guard allocation too large");
-        base=static_cast<unsigned char*>(VirtualAlloc(nullptr,page*3,MEM_RESERVE|MEM_COMMIT,PAGE_NOACCESS));
-        need(base!=nullptr,"guard allocation failed");DWORD old=0;
-        need(VirtualProtect(base+page,page,PAGE_READWRITE,&old)!=0,"guard protection failed");
-        data=base+page*2-bytes;
-    }
-    ~Guarded(){if(base)VirtualFree(base,0,MEM_RELEASE);}
-};
+#include "../guard_pages.h"
+using Guarded=GuardPages;
 int main() try {
     _mm_setcsr(0x1f80);unsigned cases=0,guard=0;
     for(unsigned type:{12U,14U})for(unsigned rows:{1U,3U,4U,5U,8U})for(unsigned cols:{256U,512U,1024U})for(unsigned pattern=0;pattern<6;++pattern) {

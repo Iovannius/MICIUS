@@ -85,8 +85,8 @@ void RangeContract() {
     }
     for(unsigned i=0;i<128;++i) {
         std::vector<float> p(129),v(129*64);
-        for(auto& x:p)x=std::bit_cast<float>(rng());
-        for(auto& x:v)x=std::bit_cast<float>(rng());
+        for(auto& x:p)x=std::bit_cast<float>(static_cast<uint32_t>(rng()));
+        for(auto& x:v)x=std::bit_cast<float>(static_cast<uint32_t>(rng()));
         Compare(p,13.0,v,64,64); // Arbitrary payloads, including SNaN and infinities.
     }
 }

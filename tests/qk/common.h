@@ -1,6 +1,15 @@
 #pragma once
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include <windows.h>
 #include <psapi.h>
+#else
+#include <sched.h>
+#include <sys/resource.h>
+#include <unistd.h>
+#endif
 #include <immintrin.h>
 #include <chrono>
 #include <cstdint>
@@ -29,22 +38,37 @@ inline uint32_t number(const char* s,uint32_t hi=1048576) {
     const auto n=std::stoull(v);need(n<=hi,"number outside bound");return static_cast<uint32_t>(n);
 }
 inline void pin(uint32_t cpu) {
+    #ifdef _WIN32
     need(cpu<sizeof(DWORD_PTR)*8,"CPU outside process group");
     DWORD_PTR process=0,system=0;need(GetProcessAffinityMask(GetCurrentProcess(),&process,&system)!=0,"affinity query failed");
     const auto mask=DWORD_PTR(1)<<cpu;need((process&mask)!=0,"selected CPU is unavailable");
     need(SetThreadAffinityMask(GetCurrentThread(),mask)!=0,"affinity setting failed");
-    _mm_setcsr(0x1f80);need(GetCurrentProcessorNumber()==cpu,"affinity not effective");
+    need(GetCurrentProcessorNumber()==cpu,"affinity not effective");
+    #else
+    need(cpu<CPU_SETSIZE,"CPU outside affinity set");cpu_set_t allowed,chosen;CPU_ZERO(&chosen);
+    need(sched_getaffinity(0,sizeof(allowed),&allowed)==0 && CPU_ISSET(cpu,&allowed),"selected CPU unavailable");
+    CPU_SET(cpu,&chosen);need(sched_setaffinity(0,sizeof(chosen),&chosen)==0 && sched_getcpu()==int(cpu),"affinity not effective");
+    #endif
+    _mm_setcsr(0x1f80);
 }
 using Clock=std::chrono::steady_clock;
 inline double ms(Clock::time_point a,Clock::time_point b){return std::chrono::duration<double,std::milli>(b-a).count();}
 inline void memory(const char* phase){
+    #ifdef _WIN32
     PROCESS_MEMORY_COUNTERS_EX m{};m.cb=sizeof(m);
     need(GetProcessMemoryInfo(GetCurrentProcess(),reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&m),sizeof(m))!=0,"memory query failed");
     std::cout<<"{\"event\":\"memory\",\"phase\":"<<quote(phase)<<",\"private_usage\":"<<m.PrivateUsage
       <<",\"peak_pagefile_usage\":"<<m.PeakPagefileUsage<<",\"working_set_size\":"<<m.WorkingSetSize
       <<",\"peak_working_set_size\":"<<m.PeakWorkingSetSize<<"}\n"<<std::flush;
+    #else
+    struct rusage r{};need(getrusage(RUSAGE_SELF,&r)==0,"memory query failed");
+    std::cout<<"{\"event\":\"memory\",\"phase\":"<<quote(phase)
+      <<",\"peak_working_set_size\":"<<uint64_t(r.ru_maxrss)*1024
+      <<",\"platform\":\"linux\",\"private_usage\":null}\n"<<std::flush;
+    #endif
 }
 inline std::filesystem::path native_path(const std::string& s){
+    #ifdef _WIN32
     const int size=MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,s.c_str(),-1,nullptr,0);
     need(size>0,"invalid UTF-8 path");std::wstring w(size,L'\0');
     need(MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,s.c_str(),-1,w.data(),size)>0,"path conversion");w.pop_back();
@@ -52,6 +76,9 @@ inline std::filesystem::path native_path(const std::string& s){
     if(absolute.rfind(L"\\\\?\\",0)==0)return absolute;
     if(absolute.rfind(L"\\\\",0)==0)return L"\\\\?\\UNC\\"+absolute.substr(2);
     return L"\\\\?\\"+absolute;
+    #else
+    return std::filesystem::absolute(std::filesystem::path(s)).lexically_normal();
+    #endif
 }
 
 template<class T> std::vector<T> read_binary(const char* path){

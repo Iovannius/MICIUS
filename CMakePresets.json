@@ -2,30 +2,32 @@
   "version": 3,
   "cmakeMinimumRequired": {
     "major": 3,
-    "minor": 21,
+    "minor": 24,
     "patch": 0
   },
   "configurePresets": [
     {
       "name": "int8-release-windows",
-      "displayName": "v0.7.4 INT8 / direct Q4_K_M (Windows Clang64, no VNNI)",
+      "displayName": "MICIUS 0.7.5 int8-release-windows",
       "inherits": "f64-reference-windows",
       "binaryDir": "${sourceDir}/build-int8-release",
       "cacheVariables": {
         "MICIUS_BACKEND": "INT8",
-        "MICIUS_REFERENCE_GEMV_PREPARED_F64": "OFF"
+        "MICIUS_REFERENCE_GEMV_PREPARED_F64": "OFF",
+        "MICIUS_DEBUG_METADATA": "OFF",
+        "ARCH": "x86-64-v3"
       }
     },
     {
       "name": "f64-reference-windows",
-      "displayName": "Accepted F64 reference (Windows Clang64)",
+      "displayName": "MICIUS 0.7.5 f64-reference-windows",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build-f64-reference",
       "cacheVariables": {
         "CMAKE_CXX_COMPILER": "clang++",
         "CMAKE_C_COMPILER": "clang",
         "CMAKE_BUILD_TYPE": "Release",
-        "ARCH": "native",
+        "ARCH": "x86-64-v3",
         "ALIGN": "32",
         "BUILD_TESTING": "ON",
         "MICIUS_ENABLE_LEGACY_TUNING": "ON",
@@ -47,8 +49,89 @@
         "MICIUS_PW2_BUDGET_MIB": "512",
         "MICIUS_DECODE_PROFILE": "OFF",
         "MICIUS_BENCHMARK_ITT": "OFF",
-        "MICIUS_BACKEND": "F64"
+        "MICIUS_BACKEND": "F64",
+        "MICIUS_DEBUG_METADATA": "OFF"
       }
+    },
+    {
+      "name": "int8-debian-gcc",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/int8-debian-gcc",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_CXX_COMPILER": "g++",
+        "CMAKE_C_COMPILER": "gcc",
+        "BUILD_TESTING": "ON",
+        "MICIUS_BACKEND": "INT8",
+        "MICIUS_QK_BACKEND": "DIRECT",
+        "ARCH": "x86-64",
+        "MICIUS_ENABLE_LTO": "ON",
+        "MICIUS_USE_LLD": "OFF",
+        "MICIUS_STATIC_RUNTIME": "OFF",
+        "MICIUS_BUILD_SANDBOX": "OFF",
+        "MICIUS_DEBUG_METADATA": "OFF"
+      },
+      "displayName": "MICIUS 0.7.5 int8-debian-gcc"
+    },
+    {
+      "name": "f64-debian-gcc",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/f64-debian-gcc",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_CXX_COMPILER": "g++",
+        "CMAKE_C_COMPILER": "gcc",
+        "BUILD_TESTING": "ON",
+        "MICIUS_BACKEND": "F64",
+        "MICIUS_QK_BACKEND": "REFERENCE",
+        "ARCH": "x86-64",
+        "MICIUS_ENABLE_LTO": "ON",
+        "MICIUS_USE_LLD": "OFF",
+        "MICIUS_STATIC_RUNTIME": "OFF",
+        "MICIUS_BUILD_SANDBOX": "OFF",
+        "MICIUS_DEBUG_METADATA": "OFF"
+      },
+      "displayName": "MICIUS 0.7.5 f64-debian-gcc"
+    },
+    {
+      "name": "int8-debian-clang",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/int8-debian-clang",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_CXX_COMPILER": "clang++",
+        "CMAKE_C_COMPILER": "clang",
+        "BUILD_TESTING": "ON",
+        "MICIUS_BACKEND": "INT8",
+        "MICIUS_QK_BACKEND": "DIRECT",
+        "ARCH": "x86-64",
+        "MICIUS_ENABLE_LTO": "ON",
+        "MICIUS_USE_LLD": "ON",
+        "MICIUS_STATIC_RUNTIME": "OFF",
+        "MICIUS_BUILD_SANDBOX": "OFF",
+        "MICIUS_DEBUG_METADATA": "OFF"
+      },
+      "displayName": "MICIUS 0.7.5 int8-debian-clang"
+    },
+    {
+      "name": "f64-debian-clang",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/f64-debian-clang",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_CXX_COMPILER": "clang++",
+        "CMAKE_C_COMPILER": "clang",
+        "BUILD_TESTING": "ON",
+        "MICIUS_BACKEND": "F64",
+        "MICIUS_QK_BACKEND": "REFERENCE",
+        "ARCH": "x86-64",
+        "MICIUS_ENABLE_LTO": "ON",
+        "MICIUS_USE_LLD": "ON",
+        "MICIUS_STATIC_RUNTIME": "OFF",
+        "MICIUS_BUILD_SANDBOX": "OFF",
+        "MICIUS_DEBUG_METADATA": "OFF"
+      },
+      "displayName": "MICIUS 0.7.5 f64-debian-clang"
     }
   ],
   "buildPresets": [
@@ -61,6 +144,26 @@
       "name": "f64-reference-windows",
       "configurePreset": "f64-reference-windows",
       "jobs": 8
+    },
+    {
+      "name": "int8-debian-gcc",
+      "configurePreset": "int8-debian-gcc",
+      "jobs": 2
+    },
+    {
+      "name": "f64-debian-gcc",
+      "configurePreset": "f64-debian-gcc",
+      "jobs": 2
+    },
+    {
+      "name": "int8-debian-clang",
+      "configurePreset": "int8-debian-clang",
+      "jobs": 2
+    },
+    {
+      "name": "f64-debian-clang",
+      "configurePreset": "f64-debian-clang",
+      "jobs": 2
     }
   ],
   "testPresets": [
@@ -82,6 +185,46 @@
       },
       "execution": {
         "noTestsAction": "error"
+      }
+    },
+    {
+      "name": "int8-debian-gcc",
+      "configurePreset": "int8-debian-gcc",
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "jobs": 1
+      }
+    },
+    {
+      "name": "f64-debian-gcc",
+      "configurePreset": "f64-debian-gcc",
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "jobs": 1
+      }
+    },
+    {
+      "name": "int8-debian-clang",
+      "configurePreset": "int8-debian-clang",
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "jobs": 1
+      }
+    },
+    {
+      "name": "f64-debian-clang",
+      "configurePreset": "f64-debian-clang",
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "jobs": 1
       }
     }
   ]

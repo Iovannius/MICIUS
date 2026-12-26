@@ -1,0 +1,12 @@
+{
+  "date": "2026-12-19",
+  "decision": "REJECT_JOINT_CALIBRATION",
+  "authority": "Explicit user decision",
+  "result": "NO_PILOT_PROMOTION",
+  "run": "wp7-joint-20261219-042321-2237eb39",
+  "review_sha256": "e88641fb08d624b4a7a0aad26266be9d21350bc6557a7ec98928778bddd97434",
+  "full_sha256": "467d268ec186be16cbf40fca51e267d59781f33812552248ea5611a7a2ac4c83",
+  "evidence": "Original logits replayed independently; summary identical on 2026-12-19",
+  "consequence": "No JointA8 implementation, runtime hook, experimental policy or tuning in the WP8 candidate",
+  "retained": "WP7 source and measured evidence remain unchanged in the previous work unit"
+}

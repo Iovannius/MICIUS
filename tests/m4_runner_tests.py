@@ -61,8 +61,8 @@ def main():
         write_gguf(dense,meta,tensors)
         def prepared(i):
             work=results/('m4-20000101-000000-'+f'{i:08x}');work.mkdir();(work/'logs').mkdir()
-            shutil.copyfile(session,work/'session.exe');shutil.copyfile(probe,work/'probe.exe')
-            shutil.copyfile(token,work/'token.exe');shutil.copyfile(prompt,work/'prompt.exe')
+            shutil.copy2(session,work/'session.exe');shutil.copy2(probe,work/'probe.exe')
+            shutil.copy2(token,work/'token.exe');shutil.copy2(prompt,work/'prompt.exe')
             tools={k:{'path':p,'sha256':run.digest(work/p)} for k,p in [('model','probe.exe'),('session','session.exe'),('cli','session.exe'),
                 ('token','token.exe'),('prompt','prompt.exe')]}
             run.save(work/'prepared.json',{'unit':'M4','status':'PREPARED','dense_external_linkage':'PASS',
@@ -129,7 +129,7 @@ def main():
         deep=root/('nested-'+'a'*100)/('evidence-'+'b'*100)
         assert len(str(deep))>260
         program=root/'programs'/('bin-'+'c'*100)/('tools-'+'d'*100)/'probe.exe'
-        program.parent.mkdir(parents=True);shutil.copyfile(probe,program)
+        program.parent.mkdir(parents=True);shutil.copy2(probe,program)
         assert len(str(program))>260
         run.forward(deep,program,dense,inputs)
         original=run.native

@@ -1,0 +1,82 @@
+{
+  "unit": "WP9-TEMPLATES",
+  "date": "2026-12-22",
+  "status": "DEBIAN_GCC_TARGETED_AND_SINGLE_GGUF_SHORT_SESSION_PASS",
+  "evidence": {
+    "file_name": "wp9-text-20261222-135428-2da6e0-EVIDENCE(1).zip",
+    "library_file_id": "libfile_5e23130902548191b4c8f9610f564563",
+    "sha256": "f4e0a3d8f5186386d6e9de3df272721f18bd2aa14396c929c354bd7663bec3ba",
+    "bytes": 40124895,
+    "members": 54
+  },
+  "source": {
+    "matched_sealed_wp9_files": 362,
+    "source_unchanged": true,
+    "sealed_package_sha256": "ebc341fd75b03da25c7876ea654964bcab131cfe0ce75c018ac5933814f50cdd"
+  },
+  "environment": {
+    "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.41",
+    "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+    "backend": {
+      "MICIUS_BACKEND": "INT8",
+      "MICIUS_QK_BACKEND": "DIRECT",
+      "ARCH": "x86-64",
+      "MICIUS_ENABLE_LTO": "ON"
+    }
+  },
+  "ctests_passed": 6,
+  "ctests": [
+    "wp9_templates_contract",
+    "persistent_session_contract",
+    "chat_text_contract",
+    "dense_text_session_contract",
+    "template_catalog_contract",
+    "template_session_catalog_contract"
+  ],
+  "synthetic_scope": {
+    "jinja_vectors": 20,
+    "negative_cases": 26,
+    "new_session_modes": 8,
+    "controlled_deepseek_families": 2,
+    "retained_catalog_cases": 160,
+    "retained_session_hashes": 9
+  },
+  "model": {
+    "path": "/home/eilinux/DeepSeek-R1-Distill-Qwen-1.5B-Q4_K_M.gguf",
+    "bytes": 1117321312,
+    "sha256": "f3bdf9cf31dee4b57ae4e455a1cb0d01b5c2c1b50d72d3112141c195506c2840"
+  },
+  "model_test": {
+    "status": "SHORT_SESSION_FUNCTIONAL_PASS",
+    "context": 1024,
+    "max_new_tokens": 32,
+    "turn_executions": 5,
+    "scope": "load, tokenizer, recognized template, deterministic two-turn resume/reset; no language-quality or speed verdict"
+  },
+  "independent_offline_checks": {
+    "archive_crc_and_manifest": true,
+    "test_outcomes": true,
+    "continuous_vs_resumed_KV_bytes": true,
+    "continuous_vs_resumed_chat_snapshot_bytes": true,
+    "resumed_output_bytes": true,
+    "reset_KV_excluding_existing_diagnostic_counter": true,
+    "reset_history_and_rng": true,
+    "reset_output_bytes": true
+  },
+  "observed_output_boundary": {
+    "two_turns_hit_32_token_reply_limit": true,
+    "closed_think_marker_observed": false,
+    "complete_answer_quality_assessed": false,
+    "real_model_closed_think_history_rewrite_exercised": false
+  },
+  "ignored_first_attempt": {
+    "reason": "Nonexistent absolute model path; corrected by operator. No further analysis or test rerun required."
+  },
+  "limits": [
+    "WP9 Linux GCC result; no new WP9 Linux Clang qualification in this evidence.",
+    "One exact GGUF and bounded short sessions; not general DeepSeek or other new-template real-model acceptance.",
+    "Closed-thinking history rewrite remains covered by synthetic tests only in this round.",
+    "No performance, broad language-quality, long-context or release acceptance claim."
+  ],
+  "disposition": "Accept this targeted functional evidence. Release packaging remains paused; no source changes, recompilation or model inference performed during review."
+}

@@ -65,20 +65,26 @@ Answer Conversation::Reply(std::string_view user, size_t limit, const std::atomi
                            const std::function<void(std::string_view)>& emit)
 {
     if (limit==0 || user.empty()) throw std::invalid_argument("Expected a nonempty message and positive reply limit");
-    auto staged=tokenizer.Prompt(history.empty(),user);
+    std::vector<uint32_t> normalized;
+    const bool rewrite=tokenizer.RewritesHistory();
+    if(rewrite)normalized=tokenizer.ReplayHistory(history);
+    const auto& prior=rewrite?normalized:history;
+    auto staged=tokenizer.Prompt(prior.empty(),user);
     const auto close=tokenizer.EndTurn();
-    const auto free=capacity-history.size();
+    if(prior.size()>capacity) throw std::length_error("Chat history exceeds context");
+    const auto free=capacity-prior.size();
     if (staged.size()>=free || close.size()>=free-staged.size())
         throw std::length_error("Insufficient context for this turn; use :reset or a shorter message");
     const size_t space=free-staged.size()-close.size();
     const size_t budget=std::min(space,limit);
-    auto consumed=history;
+    auto consumed=prior;
     consumed.insert(consumed.end(),staged.begin(),staged.end());
     uint64_t random=rng;
 
-    if (dirty) {
+    if (dirty || (rewrite && prior!=history)) {
+        dirty=true;
         if (!Micius_ResetEngineV1(engine)) throw std::runtime_error(Micius_GetLastError());
-        for (uint32_t id:history) {
+        for (uint32_t id:prior) {
             if (cancel.load(std::memory_order_relaxed)) return {Finish::Interrupted,0};
             Prefill(id);
         }
@@ -98,9 +104,12 @@ Answer Conversation::Reply(std::string_view user, size_t limit, const std::atomi
     }
     if (cancel.load(std::memory_order_relaxed)) return {Finish::Interrupted,emitted};
     for (uint32_t id:close) { Prefill(id); staged.push_back(id); }
-    if (Micius_GetSequenceLengthV1(engine)!=history.size()+staged.size())
+    if (Micius_GetSequenceLengthV1(engine)!=prior.size()+staged.size())
         throw std::runtime_error("Chat token history/KV length mismatch");
-    history.insert(history.end(),staged.begin(),staged.end());
+    if(rewrite) {
+        normalized.insert(normalized.end(),staged.begin(),staged.end());
+        history.swap(normalized);
+    } else history.insert(history.end(),staged.begin(),staged.end());
     dirty=false; rng=random;
     return {tokenizer.IsStop(next) ? Finish::End :
             (space<limit ? Finish::ContextLimit : Finish::ReplyLimit),emitted};

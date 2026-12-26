@@ -1,0 +1,181 @@
+{
+  "unit": "WP8-V075-PORTABILITY",
+  "date": "2026-12-21",
+  "status": "DEBIAN_ENGINEERING_ACCEPTED",
+  "evidence": {
+    "name": "wp8-linux-20261221-171112-2e4e41-EVIDENCE.zip",
+    "sha256": "388c0986ecca776618ebac3cd2636d1c92490d02d9611a98fdcc5a49adcc876f",
+    "bytes": 2852502,
+    "library_file_id": "libfile_e9d6b68debb08191858abed391209e6a",
+    "local_source": "C:\\Users\\Iovannius\\Downloads\\wp8-linux-20261221-171112-2e4e41-EVIDENCE.zip",
+    "members": 336
+  },
+  "sealed_source": {
+    "name": "MICIUS-WP8-V075-PORTABILITY-R2-2026-12-21.zip",
+    "sha256": "18bf676c1b055b43db86ea1ba9361f21d617f3dbdfa35b5efa5c037f665a4683",
+    "source_package_manifest_identical": true,
+    "validation_driver_files_identical": 7
+  },
+  "environment": {
+    "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.41",
+    "release": "PRETTY_NAME=\"Debian GNU/Linux 13 (trixie)\"\nNAME=\"Debian GNU/Linux\"\nVERSION_ID=\"13\"\nVERSION=\"13 (trixie)\"\nVERSION_CODENAME=trixie\nDEBIAN_VERSION_FULL=13.8\nID=debian\nHOME_URL=\"https://www.debian.org/\"\nSUPPORT_URL=\"https://www.debian.org/support\"\nBUG_REPORT_URL=\"https://bugs.debian.org/\"\n",
+    "python": "3.13.5 (main, Aug 10 2026, 12:06:59) [GCC 14.2.0]",
+    "cmake": "3.31.6"
+  },
+  "builds": [
+    {
+      "compiler": "gcc",
+      "compiler_identification": "GNU 14.2.0",
+      "backend": "INT8",
+      "variant": "baseline",
+      "tests_passed": 34,
+      "all_tests_explicitly_passed": true,
+      "both_executable_copy_regressions_passed": true,
+      "actual_avx2_fma": true,
+      "actual_lto": true
+    },
+    {
+      "compiler": "gcc",
+      "compiler_identification": "GNU 14.2.0",
+      "backend": "INT8",
+      "variant": "candidate",
+      "tests_passed": 37,
+      "all_tests_explicitly_passed": true,
+      "both_executable_copy_regressions_passed": true,
+      "actual_avx2_fma": true,
+      "actual_lto": true,
+      "template_checks": 160,
+      "template_session_hashes": 9,
+      "integer_contract_cases": 432,
+      "integer_guard_checks": 16,
+      "features": {
+        "backend": "INT8",
+        "architecture": "x86-64",
+        "ipo": "YES",
+        "lld": "FALSE"
+      }
+    },
+    {
+      "compiler": "gcc",
+      "compiler_identification": "GNU 14.2.0",
+      "backend": "F64",
+      "variant": "baseline",
+      "tests_passed": 27,
+      "all_tests_explicitly_passed": true,
+      "both_executable_copy_regressions_passed": true,
+      "actual_avx2_fma": true,
+      "actual_lto": true
+    },
+    {
+      "compiler": "gcc",
+      "compiler_identification": "GNU 14.2.0",
+      "backend": "F64",
+      "variant": "candidate",
+      "tests_passed": 30,
+      "all_tests_explicitly_passed": true,
+      "both_executable_copy_regressions_passed": true,
+      "actual_avx2_fma": true,
+      "actual_lto": true,
+      "template_checks": 160,
+      "template_session_hashes": 9,
+      "integer_contract_cases": 432,
+      "integer_guard_checks": 16,
+      "features": {
+        "backend": "F64",
+        "architecture": "x86-64",
+        "ipo": "YES",
+        "lld": "FALSE"
+      }
+    },
+    {
+      "compiler": "clang",
+      "compiler_identification": "Clang 19.1.7",
+      "backend": "INT8",
+      "variant": "baseline",
+      "tests_passed": 34,
+      "all_tests_explicitly_passed": true,
+      "both_executable_copy_regressions_passed": true,
+      "actual_avx2_fma": true,
+      "actual_lto": true
+    },
+    {
+      "compiler": "clang",
+      "compiler_identification": "Clang 19.1.7",
+      "backend": "INT8",
+      "variant": "candidate",
+      "tests_passed": 37,
+      "all_tests_explicitly_passed": true,
+      "both_executable_copy_regressions_passed": true,
+      "actual_avx2_fma": true,
+      "actual_lto": true,
+      "template_checks": 160,
+      "template_session_hashes": 9,
+      "integer_contract_cases": 432,
+      "integer_guard_checks": 16,
+      "features": {
+        "backend": "INT8",
+        "architecture": "x86-64",
+        "ipo": "YES",
+        "lld": "TRUE"
+      }
+    },
+    {
+      "compiler": "clang",
+      "compiler_identification": "Clang 19.1.7",
+      "backend": "F64",
+      "variant": "baseline",
+      "tests_passed": 27,
+      "all_tests_explicitly_passed": true,
+      "both_executable_copy_regressions_passed": true,
+      "actual_avx2_fma": true,
+      "actual_lto": true
+    },
+    {
+      "compiler": "clang",
+      "compiler_identification": "Clang 19.1.7",
+      "backend": "F64",
+      "variant": "candidate",
+      "tests_passed": 30,
+      "all_tests_explicitly_passed": true,
+      "both_executable_copy_regressions_passed": true,
+      "actual_avx2_fma": true,
+      "actual_lto": true,
+      "template_checks": 160,
+      "template_session_hashes": 9,
+      "integer_contract_cases": 432,
+      "integer_guard_checks": 16,
+      "features": {
+        "backend": "F64",
+        "architecture": "x86-64",
+        "ipo": "YES",
+        "lld": "TRUE"
+      }
+    }
+  ],
+  "ctest_executions_passed": 256,
+  "baseline_test_count_explanation": "v0.7.4 guarded qk_integer_contract with WIN32; candidate restores it on Linux. No test failed or was skipped in the observed suites.",
+  "independent_replay": "PASS",
+  "original_and_recomputed_summary_equal": true,
+  "synthetic_logit_comparisons": 16,
+  "same_compiler_baseline_candidate_byte_equal": true,
+  "sdk_configurations_passed": 4,
+  "reduced_module_configurations_passed": 2,
+  "boundary_counts": {
+    "include": 20,
+    "src/AI": 40,
+    "src/quant": 6
+  },
+  "boundary_hashes_match_sealed_source": true,
+  "core_abi": "0x00060003 unchanged",
+  "joint_calibration": "rejected/excluded",
+  "closed_blockers": [
+    "Random engine result width in test data conversion",
+    "POSIX executable permissions after fixture program copying"
+  ],
+  "limits": [
+    "Tested Debian 13 under WSL2 on x86_64 AVX2/FMA with GCC and Clang.",
+    "Synthetic functional and SDK evidence; no new real-model quality or throughput measurements.",
+    "Byte equality is within each compiler/backend comparison; cross-compiler and snapshot interchangeability are not asserted."
+  ],
+  "disposition": "WP8 engineering acceptance complete; eligible for v0.7.5 release consolidation. This record does not publish a release."
+}

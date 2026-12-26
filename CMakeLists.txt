@@ -1,7 +1,12 @@
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.24)
 
-project(MICIUS VERSION 0.7.4 LANGUAGES CXX)
-set(MICIUS_VERSION_LABEL "${PROJECT_VERSION}")
+project(MICIUS VERSION 0.7.5 LANGUAGES CXX)
+set(MICIUS_VERSION_LABEL "0.7.5")
+
+# Rejected research controls must not be silently accepted from an old cache.
+if(DEFINED MICIUS_A8_CALIBRATION)
+    message(FATAL_ERROR "MICIUS_A8_CALIBRATION was retired after WP7; use a fresh build directory")
+endif()
 
 include(CTest)
 include(GNUInstallDirs)
@@ -45,10 +50,11 @@ elseif(MICIUS_BACKEND STREQUAL "F64")
 endif()
 
 # Keep the original cache-variable interface used by existing build scripts.
-set(ARCH "native" CACHE STRING
-    "Target architecture optimization (e.g. native, haswell, znver3)")
+set(ARCH "x86-64" CACHE STRING
+    "Target architecture optimization (x86-64 plus AVX2/FMA, x86-64-v3, or explicit native)")
 set(ALIGN "32" CACHE STRING "Loop alignment boundary in bytes")
 
+option(MICIUS_DEBUG_METADATA "Include compiler debug metadata" OFF)
 option(MICIUS_ENABLE_LEGACY_TUNING
        "Enable the original O3/debug/native/unroll/alignment tuning profile" ON)
 # DIRECT is the accepted candidate for strict INT8. Keep an explicit REFERENCE
@@ -350,7 +356,6 @@ elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
     if(MICIUS_ENABLE_LEGACY_TUNING)
         target_compile_options(micius_build_options INTERFACE
             -O3
-            -g
             -fno-omit-frame-pointer
             "-march=${ARCH}"
             -funroll-loops
@@ -379,8 +384,11 @@ elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
         endforeach()
     endif()
 
-    # Retain the original Windows/Clang CodeView behavior.
-    if(WIN32 AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    if(MICIUS_DEBUG_METADATA)
+        target_compile_options(micius_build_options INTERFACE -g)
+    endif()
+    # Optional Windows/Clang CodeView metadata.
+    if(MICIUS_DEBUG_METADATA AND WIN32 AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
         target_compile_options(micius_build_options INTERFACE -gcodeview)
     endif()
 else()
@@ -679,24 +687,10 @@ if(MICIUS_STATIC_RUNTIME AND MSVC)
         MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 endif()
 
-set(MICIUS_IPO_AVAILABLE FALSE)
-if(MICIUS_ENABLE_LTO)
-    check_ipo_supported(RESULT MICIUS_IPO_AVAILABLE OUTPUT MICIUS_IPO_DIAGNOSTIC LANGUAGES CXX)
-    if(NOT MICIUS_IPO_AVAILABLE)
-        message(WARNING "LTO/IPO requested but unavailable: ${MICIUS_IPO_DIAGNOSTIC}")
-    endif()
-endif()
-
-function(micius_enable_ipo target_name)
-    if(MICIUS_ENABLE_LTO AND MICIUS_IPO_AVAILABLE)
-        set_property(TARGET ${target_name} PROPERTY INTERPROCEDURAL_OPTIMIZATION TRUE)
-    endif()
-endfunction()
-
 set(MICIUS_LLD_AVAILABLE FALSE)
 if(MICIUS_USE_LLD AND
    NOT MSVC AND
-   CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
+   CMAKE_CXX_COMPILER_ID MATCHES "Clang|AppleClang")
     find_program(MICIUS_LLD_EXECUTABLE NAMES ld.lld lld-link)
     if(MICIUS_LLD_EXECUTABLE)
         check_cxx_compiler_flag("-fuse-ld=lld" MICIUS_COMPILER_ACCEPTS_LLD)
@@ -711,6 +705,40 @@ if(MICIUS_USE_LLD AND
         message(STATUS "LLD requested but not found; using the compiler's default linker")
     endif()
 endif()
+
+function(micius_check_ipo)
+    # Probe the linker used by the actual targets. On Debian, Clang's default
+    # GNU linker may lack LLVMgold even when the selected LLD supports ThinLTO.
+    # Keep the probe flag local: it must not alter runtime compilation options.
+    if(MICIUS_LLD_AVAILABLE)
+        if(NOT POLICY CMP0138)
+            message(FATAL_ERROR "Clang/LLD LTO detection requires CMake 3.24 or newer; alternatively disable MICIUS_ENABLE_LTO")
+        endif()
+        cmake_policy(SET CMP0138 NEW)
+        if(NOT CMAKE_CXX_FLAGS MATCHES "(^| )-fuse-ld=lld( |$)")
+            string(APPEND CMAKE_CXX_FLAGS " -fuse-ld=lld")
+        endif()
+    endif()
+    check_ipo_supported(RESULT supported OUTPUT diagnostic LANGUAGES CXX)
+    set(MICIUS_IPO_AVAILABLE "${supported}" PARENT_SCOPE)
+    set(MICIUS_IPO_DIAGNOSTIC "${diagnostic}" PARENT_SCOPE)
+endfunction()
+
+set(MICIUS_IPO_AVAILABLE FALSE)
+if(MICIUS_ENABLE_LTO)
+    micius_check_ipo()
+    if(NOT MICIUS_IPO_AVAILABLE)
+        message(WARNING "LTO/IPO requested but unavailable: ${MICIUS_IPO_DIAGNOSTIC}")
+    endif()
+endif()
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/micius-build-features.txt"
+    "backend=${MICIUS_BACKEND}\narchitecture=${ARCH}\nipo=${MICIUS_IPO_AVAILABLE}\nlld=${MICIUS_LLD_AVAILABLE}\n")
+
+function(micius_enable_ipo target_name)
+    if(MICIUS_ENABLE_LTO AND MICIUS_IPO_AVAILABLE)
+        set_property(TARGET ${target_name} PROPERTY INTERPROCEDURAL_OPTIMIZATION TRUE)
+    endif()
+endfunction()
 
 set(MICIUS_STATIC_GNU_RUNTIME_AVAILABLE FALSE)
 if(MICIUS_STATIC_RUNTIME AND
@@ -731,7 +759,7 @@ function(micius_configure_executable target_name)
     target_link_libraries(${target_name} PRIVATE micius_build_options)
     micius_enable_ipo(${target_name})
 
-    if(MICIUS_ENABLE_LEGACY_TUNING AND
+    if(MICIUS_DEBUG_METADATA AND MICIUS_ENABLE_LEGACY_TUNING AND
        NOT MSVC AND
        CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
         target_link_options(${target_name} PRIVATE -g)
@@ -753,7 +781,7 @@ function(micius_configure_executable target_name)
         endif()
     endif()
 
-    if(WIN32 AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    if(MICIUS_DEBUG_METADATA AND WIN32 AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
         set_target_properties(${target_name} PROPERTIES
             PDB_OUTPUT_DIRECTORY "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}"
             COMPILE_PDB_OUTPUT_DIRECTORY "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}"
@@ -857,7 +885,7 @@ set(_release_targets micius_core micius_gguf micius_sampling micius_quant)
 if(MICIUS_ENABLE_TEXT)
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(MICIUS_PCRE2 REQUIRED IMPORTED_TARGET libpcre2-8)
-    add_library(micius_text STATIC src/text/Tokenizer.cpp src/text/TextABI.cpp src/text/Conversation.cpp)
+    add_library(micius_text STATIC src/text/ChatProfile.cpp src/text/ChatTemplate.cpp src/text/ChatHistory.cpp src/text/Tokenizer.cpp src/text/TextABI.cpp src/text/Conversation.cpp)
     add_library(MICIUS::text ALIAS micius_text)
     set_target_properties(micius_text PROPERTIES EXPORT_NAME text)
     target_link_libraries(micius_text PUBLIC micius_gguf micius_sampling PRIVATE PkgConfig::MICIUS_PCRE2)
@@ -1123,7 +1151,7 @@ if(BUILD_TESTING)
 endif()
 
 if(BUILD_TESTING AND MICIUS_BUILD_CLI AND MICIUS_PARSER_LLAMA AND _release_simd)
-    find_package(Python3 3.8 REQUIRED COMPONENTS Interpreter)
+    find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
     set(_trace_check)
     if(WIN32 AND MINGW AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
         set(_trace_check --golden)
@@ -1161,7 +1189,7 @@ if(BUILD_TESTING)
         target_link_libraries(m2_token_probe PRIVATE micius_text)
         set_target_properties(m2_token_probe PROPERTIES LINKER_LANGUAGE CXX C_STANDARD 11)
         if(MICIUS_BUILD_CLI AND MICIUS_PARSER_LLAMA AND MICIUS_PARSER_QWEN2 AND _release_simd)
-            find_package(Python3 3.8 REQUIRED COMPONENTS Interpreter)
+            find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
             add_executable(m3_session_probe examples/session-consumer/session_probe.c)
             target_link_libraries(m3_session_probe PRIVATE micius_session ${_parser_targets})
             if(MICIUS_PARSER_QWEN3)
@@ -1198,7 +1226,7 @@ if(BUILD_TESTING)
         set_target_properties(m1_model_probe PROPERTIES LINKER_LANGUAGE CXX C_STANDARD 11)
     endif()
     if(MICIUS_PARSER_QWEN2 AND _release_simd)
-        find_package(Python3 3.8 REQUIRED COMPONENTS Interpreter)
+        find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
         if(MICIUS_BUILD_CLI)
             add_executable(m1_file_session_contract tests/file_session_contract.cpp)
             target_link_libraries(m1_file_session_contract PRIVATE micius_gguf micius_parser_qwen2)
@@ -1244,7 +1272,7 @@ if(MSVC AND MICIUS_STATIC_RUNTIME)
 endif()
 
 if(BUILD_TESTING AND MICIUS_PARSER_LLAMA AND MICIUS_PARSER_QWEN2 AND MICIUS_PARSER_QWEN3)
-    find_package(Python3 3.8 REQUIRED COMPONENTS Interpreter)
+    find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
     add_executable(m4_weight_probe tests/weight_format_probe.cpp)
     target_include_directories(m4_weight_probe PRIVATE src)
     target_link_libraries(m4_weight_probe PRIVATE micius_quant)
@@ -1280,9 +1308,45 @@ if(BUILD_TESTING)
 endif()
 
 # Retain the independent integer/guard-page oracle in the source distribution.
-if(BUILD_TESTING AND WIN32 AND _release_simd AND CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+if(BUILD_TESTING AND _release_simd AND CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
     micius_add_contract_test(qk_integer_contract "${CMAKE_CURRENT_SOURCE_DIR}/tests/qk/qk_integer_contract.cpp")
     target_include_directories(qk_integer_contract PRIVATE src include/AI include/app tests/qk)
-    target_link_libraries(qk_integer_contract PRIVATE micius_build_options psapi)
+    target_link_libraries(qk_integer_contract PRIVATE micius_build_options)
+    if(WIN32)
+        target_link_libraries(qk_integer_contract PRIVATE psapi)
+    endif()
     target_compile_options(qk_integer_contract PRIVATE -fno-fast-math -ffp-contract=off)
+endif()
+
+if(BUILD_TESTING AND TARGET m2_token_probe AND TARGET m2_chat_contract)
+    add_test(NAME template_catalog_contract COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/template_catalog_tests.py" $<TARGET_FILE:m2_token_probe> $<TARGET_FILE:m2_chat_contract>)
+endif()
+if(BUILD_TESTING AND TARGET m3_session_probe)
+    add_test(NAME template_session_catalog_contract COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/template_session_catalog_tests.py" $<TARGET_FILE:m3_session_probe>)
+endif()
+
+# WP9's independent template/history contract is part of the source release.
+if(BUILD_TESTING AND TARGET m3_session_probe AND TARGET m2_chat_contract)
+    add_executable(wp9_text_probe tests/wp9_text_probe.cpp)
+    target_include_directories(wp9_text_probe PRIVATE src)
+    target_link_libraries(wp9_text_probe PRIVATE micius_text micius_parser_llama micius_parser_qwen2)
+    target_compile_features(wp9_text_probe PRIVATE cxx_std_20)
+    add_test(NAME wp9_templates_contract COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/wp9_templates_tests.py"
+        $<TARGET_FILE:m2_token_probe> $<TARGET_FILE:m2_chat_contract>
+        $<TARGET_FILE:wp9_text_probe> $<TARGET_FILE:m3_session_probe>)
+endif()
+
+# Path metadata only; this does not change the arithmetic or ISA flags.
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+    get_property(_metadata_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+    foreach(_target IN LISTS _metadata_targets)
+        get_target_property(_kind ${_target} TYPE)
+        if(NOT _kind STREQUAL "INTERFACE_LIBRARY" AND NOT _kind STREQUAL "UTILITY")
+            target_compile_options(${_target} PRIVATE
+                "-ffile-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}=MICIUS-0.7.5")
+        endif()
+    endforeach()
 endif()

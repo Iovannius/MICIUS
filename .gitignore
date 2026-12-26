@@ -47,3 +47,8 @@ __pycache__/
 
 # Locally packed CLI demo
 /micius_cli.zip
+
+# v0.7.5 native driver outputs
+/build/
+/sdk/
+/micius_cli-f64/

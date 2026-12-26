@@ -1,4 +1,5 @@
 #include "Tokenizer.h"
+#include "ChatProfile.h"
 #include "app/MiciusGGUFParser.h"
 #include "gguf/ContextDirectory.h"
 #define PCRE2_CODE_UNIT_WIDTH 8
@@ -115,12 +116,15 @@ Tokenizer::Tokenizer(const GGUFParser& reader)
 {
     const auto pre = reader.TextString("tokenizer.ggml.pre");
     llama3 = pre=="llama-bpe" || pre=="llama3";
-    Require(reader.TextString("tokenizer.ggml.model")=="gpt2" && (pre=="smollm" || pre=="qwen2" || llama3),
+    qwen = pre=="qwen2" || pre=="deepseek-r1-qwen";
+    const auto tmpl=reader.TextString("tokenizer.chat_template");
+    if (!tmpl.empty()) profile=ResolveChatProfile(gguf::Sha256(tmpl.data(),tmpl.size()),
+        llama3?TemplateFamily::Llama:qwen?TemplateFamily::Qwen:TemplateFamily::SmolLM);
+    Require(reader.TextString("tokenizer.ggml.model")=="gpt2" && (pre=="smollm" || qwen || llama3),
             "Unsupported GGUF byte-BPE preprocessing profile");
-    Require(llama3 || !reader.TextFlag("tokenizer.ggml.add_bos_token"),"Unsupported implicit BOS");
+    Require(llama3 || profile.style==ChatStyle::DeepSeek || !reader.TextFlag("tokenizer.ggml.add_bos_token"),"Unsupported implicit BOS");
     for (auto key : {"tokenizer.ggml.add_eos_token","tokenizer.ggml.add_space_prefix"})
         Require(!reader.TextFlag(key),"Unsupported implicit special token or prefix space");
-    qwen = pre=="qwen2";
     const auto& words = reader.GetVocab();
     auto types = reader.TypesRecord();
     Require(Take<uint32_t>(types)==5 && Take<uint64_t>(types)==words.size() &&
@@ -154,7 +158,11 @@ Tokenizer::Tokenizer(const GGUFParser& reader)
         Require(it!=ids.end() && kinds[it->second]==3,"Missing chat control token");
         return it->second;
     };
-    if (llama3) {
+    if (profile.style==ChatStyle::DeepSeek) {
+        bos=control("<｜begin▁of▁sentence｜>"); start=control("<｜User｜>");
+        assistant=control("<｜Assistant｜>"); end=end_of_text=control("<｜end▁of▁sentence｜>");
+        Require(reader.TextUint("tokenizer.ggml.bos_token_id")==bos,"Unsupported DeepSeek BOS");
+    } else if (llama3) {
         bos=control("<|begin_of_text|>"); start=control("<|start_header_id|>");
         header_end=control("<|end_header_id|>"); end=control("<|eot_id|>"); end_of_text=control("<|end_of_text|>");
         Require(reader.TextUint("tokenizer.ggml.bos_token_id")==bos,"Unsupported Llama BOS");
@@ -179,26 +187,7 @@ Tokenizer::Tokenizer(const GGUFParser& reader)
         Require(merges.emplace(Pair(l->second,r->second),Merge{i,v->second}).second,"Duplicate BPE merge");
     }
     Require(ranks.empty() && types.empty(),"Trailing bytes in tokenizer metadata");
-    const auto tmpl=reader.TextString("tokenizer.chat_template");
-    if (!tmpl.empty()) {
-        const auto hash=gguf::Sha256(tmpl.data(),tmpl.size());
-        if (!qwen && !llama3 && hash=="872be49dbb638044ad01b60388f48d469ff2980e5f0dccdc22ec907db54d0788")
-            system_message="You are a helpful AI assistant named SmolLM, trained by Hugging Face";
-        if (qwen && hash=="d5495a1e5db0611132a97e46a65dbb64a642a499421228b9c8b93229097fa9a4")
-            system_message="You are Qwen, created by Alibaba Cloud. You are a helpful assistant.";
-        chat_supported = !system_message.empty();
-        // Fixed no-tools/non-thinking profiles. The second template expresses
-        // the same string operations with slices and first/last filters.
-        if (qwen && (hash=="87a2728cb8dc9fe424d624542f6060ec05a1d285ebbec578bb078900e33396b5" ||
-                     hash=="5595e8741bb5500f9d395e05a0aefe6ca1e8d54c5dd8b98bcf7760d895fdc6e6")) {
-            qwen3=true; chat_supported=true;
-        }
-        if (llama3 && (hash=="e10ca381b1ccc5cf9db52e371f3b6651576caee0a630b452e2816b2d404d4b65" || hash=="5816fce10444e03c2e9ee1ef8a4a1ea61ae7e69e438613f3b17b69d0426223a4" || hash=="e10ca381b1ccc5cf9db52e371f3b6651576caee0a630b452e2816b2d404d4b65")) {
-            chat_supported=true;
-            // Template default date, fixed rather than dependent on wall clock.
-            system_message="Cutting Knowledge Date: December 2023\nToday Date: 26 Jul 2024\n\n";
-        }
-    }
+
 }
 
 void Tokenizer::MergePiece(std::string_view piece, std::vector<uint32_t>& out) const
@@ -271,47 +260,4 @@ std::string_view Tokenizer::Piece(uint32_t id) const
     return pieces[id];
 }
 
-std::vector<uint32_t> Tokenizer::EndTurn() const
-{
-    auto ids=llama3 ? std::vector<uint32_t>{} : Encode("\n");
-    ids.insert(ids.begin(),end);
-    return ids;
-}
-
-std::vector<uint32_t> Tokenizer::Prompt(bool first, std::string_view user) const
-{
-    if (!SupportsChat()) throw std::runtime_error("Unrecognized GGUF chat template");
-    std::vector<uint32_t> ids;
-    auto append=[&](const std::vector<uint32_t>& v) { ids.insert(ids.end(),v.begin(),v.end()); };
-    auto message=[&](const char* role,std::string_view body) {
-        ids.push_back(start);
-        // Encode the role + newline and content together. Splitting them can
-        // change BPE boundaries for whitespace at the start of the message.
-        std::string payload(role); payload.push_back('\n'); payload.append(body);
-        append(Encode(payload)); append(EndTurn());
-    };
-    if (llama3) {
-        auto header=[&](const char* role) { ids.push_back(start); append(Encode(role)); ids.push_back(header_end); append(Encode("\n\n")); };
-        if (first) { ids.push_back(bos); header("system"); append(Encode(system_message)); ids.push_back(end); }
-        // Jinja trim for ordinary Unicode whitespace, as used by these profiles.
-        // Trim UTF-8 codepoints without altering internal whitespace.
-        auto whitespace=[](uint32_t c) { return (c>=9 && c<=13) || (c>=0x1c && c<=0x20) || c==0x85 || c==0xa0 || c==0x1680 || (c>=0x2000 && c<=0x200a) || c==0x2028 || c==0x2029 || c==0x202f || c==0x205f || c==0x3000; };
-        size_t first_byte=user.size(), last_byte=0;
-        // Encode validates UTF-8 before the small boundary decoder below.
-        (void)Encode(user);
-        for (size_t p=0;p<user.size();) {
-            size_t begin=p; uint32_t c=static_cast<unsigned char>(user[p++]);
-            if(c>=0xc0) { unsigned n=c<0xe0?1:c<0xf0?2:3; c&=(1u<<(6-n))-1; while(n--)c=(c<<6)|(static_cast<unsigned char>(user[p++])&63); }
-            if(!whitespace(c)) { if(first_byte==user.size())first_byte=begin; last_byte=p; }
-        }
-        header("user"); if(last_byte)append(Encode(user.substr(first_byte,last_byte-first_byte))); ids.push_back(end); header("assistant");
-    } else {
-        if (first && !qwen3) message("system",system_message);
-        message("user",user);
-        ids.push_back(start); append(Encode("assistant\n"));
-        // Explicit non-thinking, no-tools subset of the recognized Qwen3 template.
-        if(qwen3)append(Encode("<think>\n\n</think>\n\n"));
-    }
-    return ids;
-}
 }
